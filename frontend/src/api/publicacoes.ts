@@ -1,5 +1,5 @@
 import { api } from './http'
-import type { ItemAgenda, TipoAgendamento } from './agenda'
+import type { ItemAgenda, Modalidade, TipoAgendamento } from './agenda'
 
 export type Fonte = 'DJEN' | 'DOMICILIO' | 'EMAIL'
 export type EstadoPublicacao = 'A_CLASSIFICAR' | 'CLASSIFICADA' | 'DESCARTADA_COM_REGISTRO'
@@ -121,6 +121,18 @@ export const listarPublicacoes = (estado?: EstadoPublicacao) =>
 export const buscarPublicacao = (id: number) => api<Publicacao>('GET', `/api/publicacoes/${id}`)
 export const classificarPublicacao = (id: number, c: Classificacao) =>
   api<Publicacao>('POST', `/api/publicacoes/${id}/classificar`, { json: c })
+export interface ClassificacaoAudiencia {
+  processoId: number | null
+  responsavelId: number
+  urgente: boolean
+  descricao: string
+  inicio: string
+  duracaoMin: number | null
+  modalidade: Modalidade
+  localOuLink: string
+}
+export const classificarComoAudiencia = (id: number, c: ClassificacaoAudiencia) =>
+  api<Publicacao>('POST', `/api/publicacoes/${id}/classificar-audiencia`, { json: c })
 export const descartarPublicacao = (id: number, motivo: string) =>
   api<Publicacao>('POST', `/api/publicacoes/${id}/descartar`, { json: { motivo } })
 export const vincularProcesso = (id: number, processoId: number) =>

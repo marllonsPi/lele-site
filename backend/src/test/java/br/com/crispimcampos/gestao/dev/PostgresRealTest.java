@@ -287,6 +287,9 @@ class PostgresRealTest {
 		assertThatThrownBy(() -> publicacoes.descartar(socia, outra.id(), " ")).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> publicacoes.classificar(socia, outra.id(), TipoAgendamento.CON, null, como("Advogada C").id(), false, null,
 				LocalDate.now().minusDays(1), LocalDate.now().plusDays(8))).hasMessageContaining("processo");
+		assertThatThrownBy(() -> publicacoes.classificarComoAudiencia(socia, outra.id(), null, como("Advogada C").id(), false, null,
+				java.time.LocalDateTime.now().plusDays(20), 60, br.com.crispimcampos.gestao.agenda.Modalidade.ONLINE, "https://exemplo.test/sala"))
+				.hasMessageContaining("processo");
 		assertThat(publicacoes.descartar(socia, outra.id(), "Nao e do escritorio").estado()).isEqualTo(EstadoPublicacao.DESCARTADA_COM_REGISTRO);
 		assertThatThrownBy(() -> jdbc.update("delete from item_ignorado")).hasMessageContaining("somente de insercao");
 

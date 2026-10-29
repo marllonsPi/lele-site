@@ -2,6 +2,8 @@ package br.com.crispimcampos.gestao.captura;
 
 import br.com.crispimcampos.gestao.acesso.Escopo;
 import br.com.crispimcampos.gestao.acesso.Visibilidade;
+import br.com.crispimcampos.gestao.agenda.CompromissoService;
+import br.com.crispimcampos.gestao.agenda.Modalidade;
 import br.com.crispimcampos.gestao.agenda.PrazoDto;
 import br.com.crispimcampos.gestao.agenda.PrazoService;
 import br.com.crispimcampos.gestao.agenda.TipoAgendamento;
@@ -11,6 +13,7 @@ import br.com.crispimcampos.gestao.contas.Perfil;
 import br.com.crispimcampos.gestao.contas.UsuarioLogado;
 import java.sql.Array;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,17 +33,19 @@ public class PublicacaoService {
 	private final PublicacaoRepository publicacoes;
 	private final Visibilidade visibilidade;
 	private final PrazoService prazos;
+	private final CompromissoService compromissos;
 	private final CadastroService cadastros;
 	private final AuditoriaService auditoria;
 	private final JdbcTemplate jdbc;
 	private final org.springframework.context.ApplicationEventPublisher eventos;
 
-	PublicacaoService(PublicacaoRepository publicacoes, Visibilidade visibilidade, PrazoService prazos,
+	PublicacaoService(PublicacaoRepository publicacoes, Visibilidade visibilidade, PrazoService prazos, CompromissoService compromissos,
 			CadastroService cadastros, AuditoriaService auditoria, JdbcTemplate jdbc,
 			org.springframework.context.ApplicationEventPublisher eventos) {
 		this.publicacoes = publicacoes;
 		this.visibilidade = visibilidade;
 		this.prazos = prazos;
+		this.compromissos = compromissos;
 		this.cadastros = cadastros;
 		this.auditoria = auditoria;
 		this.jdbc = jdbc;
@@ -124,6 +129,26 @@ public class PublicacaoService {
 		}
 		p.classificar(prazo.id());
 		auditoria.registrar(u.id(), "PUBLICACAO_CLASSIFICADA", "publicacao", String.valueOf(id), "tipo=" + tipo);
+		eventos.publishEvent(new PublicacaoClassificada(id, processo, p.getDataPublicacao(), p.getResumo(), u.id()));
+		return PublicacaoDto.de(p, fontesDe(List.of(id)).getOrDefault(id, List.of()), null);
+	}
+
+	/** Classifica como audiencia: marca o compromisso na agenda (data e hora proprias, sem a regra dos 3 dias uteis) e fecha a publicacao. */
+	@Transactional
+	public PublicacaoDto classificarComoAudiencia(UsuarioLogado u, Long id, Long processoId, Long responsavelId, boolean urgente,
+			String descricao, LocalDateTime inicio, Integer duracaoMin, Modalidade modalidade, String localOuLink) {
+		Publicacao p = daSocia(u, id);
+		Long processo = processoId != null ? processoId : p.getProcessoId();
+		if (processo == null) {
+			throw new IllegalArgumentException("Cadastre ou vincule o processo antes de classificar");
+		}
+		var marcado = compromissos.marcar(u, TipoAgendamento.AUD, processo, null, descricao != null ? descricao : p.getResumo(),
+				responsavelId, urgente, inicio, duracaoMin, modalidade, localOuLink);
+		if (p.getProcessoId() == null) {
+			p.vincularProcesso(processo);
+		}
+		p.classificar(marcado.item().id());
+		auditoria.registrar(u.id(), "PUBLICACAO_CLASSIFICADA", "publicacao", String.valueOf(id), "tipo=AUD");
 		eventos.publishEvent(new PublicacaoClassificada(id, processo, p.getDataPublicacao(), p.getResumo(), u.id()));
 		return PublicacaoDto.de(p, fontesDe(List.of(id)).getOrDefault(id, List.of()), null);
 	}

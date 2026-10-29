@@ -82,4 +82,22 @@ class PlanilhaFinanceiraTest {
 		assertThat(Texto.data("1ª QUARTA-FEIRA DO MÊS")).isNull();
 		assertThat(Texto.normalizar("  Ação   Cível ")).isEqualTo("ACAO CIVEL");
 	}
+
+	@Test
+	void unificaNomeEmOutraOrdemEIgnoraLinhaCopiadaDoMesAnterior() {
+		var contrato = new PlanilhaFinanceira.Contrato(2, "ANA E BETO SILVA", "ANA E BETO SILVA", null, "BANCARIO", java.util.List.of(), "EM ANDAMENTO",
+				new BigDecimal("30000"), null, null, "ENTRADA DE R$6.000,00 E 24 PARCELAS", PlanilhaFinanceira.plano("ENTRADA DE R$6.000,00 E 24 PARCELAS"),
+				new java.util.ArrayList<>());
+		var venc = LocalDate.of(2026, 9, 30);
+		var paga = new PlanilhaFinanceira.Parcela("Setembro", 5, "BETO E ANA SILVA", "BETO E ANA SILVA", venc, "30/09", new BigDecimal("1000"),
+				"PARCELA 3/24", "PARCELA 3/24", 3, 24, Situacao.PAGA, "PAGO", new java.util.ArrayList<>());
+		var copia = new PlanilhaFinanceira.Parcela("Outubro", 5, "BETO E ANA SILVA", "BETO E ANA SILVA", venc, "30/09", new BigDecimal("1000"),
+				"PARCELA 3/24", "PARCELA 3/24", 3, 24, Situacao.ABERTA, "", new java.util.ArrayList<>());
+		var ignorados = new java.util.ArrayList<PlanilhaFinanceira.Ignorado>();
+		var r = PlanilhaFinanceira.reconciliar(java.util.List.of(contrato), java.util.List.of(paga, copia), ignorados);
+		assertThat(r).hasSize(1);
+		assertThat(r.get(0).clienteNorm()).isEqualTo("ANA E BETO SILVA");
+		assertThat(ignorados).hasSize(1);
+		assertThat(ignorados.get(0).motivo()).contains("Repete a PARCELA 3/24");
+	}
 }

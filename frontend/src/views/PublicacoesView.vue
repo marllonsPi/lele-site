@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { az, azPor, azRotulos } from '../utils/ordenacao'
 import { computed, onMounted, ref } from 'vue'
-import { ROTULO_TIPO, TIPOS_PRAZO, type TipoAgendamento } from '../api/agenda'
+import { ROTULO_MODALIDADE, ROTULO_TIPO, TIPOS_PRAZO, type Modalidade, type TipoAgendamento } from '../api/agenda'
 import { listarProcessos, type Processo } from '../api/cadastros'
 import {
   buscarPublicacao,
   cadastrarProcessoDePublicacao,
+  classificarComoAudiencia,
   classificarPublicacao,
   descartarPublicacao,
   listarPublicacoes,
@@ -72,6 +73,11 @@ function formVazio() {
     descricao: '',
     inicioPrazo: hojeIso(),
     prazoFatal: hojeIso(15),
+    data: hojeIso(),
+    hora: '10:00',
+    duracaoMin: 60,
+    modalidade: 'PRESENCIAL' as Modalidade,
+    localOuLink: '',
   }
 }
 
@@ -118,7 +124,18 @@ async function classificar(p: Publicacao) {
   const f = form.value
   const ok = await executar(
     () =>
-      classificarPublicacao(p.id, {
+      f.tipo === 'AUD'
+        ? classificarComoAudiencia(p.id, {
+            processoId: f.processoId === '' ? null : f.processoId,
+            responsavelId: f.responsavelId,
+            urgente: f.urgente,
+            descricao: f.descricao,
+            inicio: `${f.data}T${f.hora}`,
+            duracaoMin: f.duracaoMin,
+            modalidade: f.modalidade,
+            localOuLink: f.localOuLink,
+          })
+        : classificarPublicacao(p.id, {
         tipo: f.tipo,
         processoId: f.processoId === '' ? null : f.processoId,
         responsavelId: f.responsavelId,
@@ -127,7 +144,7 @@ async function classificar(p: Publicacao) {
         inicioPrazo: f.inicioPrazo,
         prazoFatal: f.prazoFatal,
       }),
-    'Publicação classificada: o prazo aguarda a conferência de outra pessoa.',
+    f.tipo === 'AUD' ? 'Publicação classificada: audiência marcada na Agenda.' : 'Publicação classificada: o prazo aguarda a conferência de outra pessoa.',
   )
   if (ok) {
     classificando.value = null
@@ -294,15 +311,15 @@ onMounted(async () => {
         </form>
       </Modal>
 
-      <Modal :aberto="classificando === p.id" titulo="Classificar e criar prazo" form-id="f-classificarp" salvar-rotulo="Criar prazo" :erro="erro" @fechar="classificando = null">
+      <Modal :aberto="classificando === p.id" titulo="Classificar publicação" form-id="f-classificarp" :salvar-rotulo="form.tipo === 'AUD' ? 'Marcar audiência' : 'Criar prazo'" :erro="erro" @fechar="classificando = null">
         <form id="f-classificarp" class="formulario" @submit.prevent="classificar(p)">
           <p v-if="motivosAuto.length" class="suave largo">
             Preenchido automaticamente a partir do texto ({{ motivosAuto.join('; ') }}). Confira antes de salvar; feriados não são considerados.
           </p>
           <label>
-            Tipo de prazo
+            Tipo
             <select v-model="form.tipo">
-              <option v-for="t in azPor(TIPOS_PRAZO, ROTULO_TIPO)" :key="t" :value="t">{{ t }} · {{ ROTULO_TIPO[t] }}</option>
+              <option v-for="t in azPor([...TIPOS_PRAZO, 'AUD' as TipoAgendamento], ROTULO_TIPO)" :key="t" :value="t">{{ t }} · {{ ROTULO_TIPO[t] }}</option>
             </select>
           </label>
           <label>
@@ -318,8 +335,22 @@ onMounted(async () => {
               <option v-for="u in az(responsaveis, (x) => x.nome)" :key="u.id" :value="u.id">{{ u.nome }}</option>
             </select>
           </label>
-          <label>Início do prazo <input v-model="form.inicioPrazo" type="date" required /></label>
-          <label>Prazo fatal <input v-model="form.prazoFatal" type="date" required /></label>
+          <template v-if="form.tipo === 'AUD'">
+            <label>Data da audiência <input v-model="form.data" type="date" required /></label>
+            <label>Hora <input v-model="form.hora" type="time" required /></label>
+            <label>Duração (min) <input v-model.number="form.duracaoMin" type="number" min="5" step="5" required /></label>
+            <label>
+              Modalidade
+              <select v-model="form.modalidade">
+                <option v-for="[valor, rotulo] in azRotulos(ROTULO_MODALIDADE)" :key="valor" :value="valor">{{ rotulo }}</option>
+              </select>
+            </label>
+            <label>Local ou link <input v-model="form.localOuLink" maxlength="300" /></label>
+          </template>
+          <template v-else>
+            <label>Início do prazo <input v-model="form.inicioPrazo" type="date" required /></label>
+            <label>Prazo fatal <input v-model="form.prazoFatal" type="date" required /></label>
+          </template>
           <label>Descrição <input v-model="form.descricao" maxlength="300" /></label>
           <label class="marcar"><input v-model="form.urgente" type="checkbox" /> Urgente</label>
         </form>

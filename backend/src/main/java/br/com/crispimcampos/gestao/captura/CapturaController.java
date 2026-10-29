@@ -31,6 +31,11 @@ class CapturaController {
 			String descricao, @NotNull LocalDate inicioPrazo, @NotNull LocalDate prazoFatal) {
 	}
 
+	record ClassificacaoAudiencia(Long processoId, @NotNull Long responsavelId, boolean urgente, String descricao,
+			@NotNull java.time.LocalDateTime inicio, Integer duracaoMin,
+			@NotNull br.com.crispimcampos.gestao.agenda.Modalidade modalidade, String localOuLink) {
+	}
+
 	record Descarte(@NotBlank String motivo) {
 	}
 
@@ -90,6 +95,13 @@ class CapturaController {
 	PublicacaoDto classificar(@AuthenticationPrincipal UsuarioLogado u, @PathVariable Long id, @Valid @RequestBody Classificacao c) {
 		return publicacoes.classificar(u, id, c.tipo(), c.processoId(), c.responsavelId(), c.urgente(), c.descricao(),
 				c.inicioPrazo(), c.prazoFatal());
+	}
+
+	@PostMapping("/api/publicacoes/{id}/classificar-audiencia")
+	PublicacaoDto classificarAudiencia(@AuthenticationPrincipal UsuarioLogado u, @PathVariable Long id,
+			@Valid @RequestBody ClassificacaoAudiencia c) {
+		return publicacoes.classificarComoAudiencia(u, id, c.processoId(), c.responsavelId(), c.urgente(), c.descricao(), c.inicio(),
+				c.duracaoMin(), c.modalidade(), c.localOuLink());
 	}
 
 	@PostMapping("/api/publicacoes/{id}/descartar")

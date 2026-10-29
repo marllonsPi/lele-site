@@ -1,8 +1,16 @@
 # Ambiente local/producao simples. Uso: cp .env.example .env (preencher) && docker compose up -d --build
+# Logs com rotacao e memoria limitada: a VM tem 1 GB e a Oracle avisa quando passa dos limites
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logs
     environment:
       POSTGRES_DB: gestao
       POSTGRES_USER: gestao
@@ -18,6 +26,14 @@ services:
   backend:
     build: ../backend
     restart: unless-stopped
+    logging: *logs
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
     depends_on:
       db:
         condition: service_healthy
@@ -54,6 +70,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logs
     profiles: ["https"]
     depends_on:
       - web
@@ -72,6 +89,8 @@ services:
       context: ..
       dockerfile: deploy/web.Dockerfile
     restart: unless-stopped
+    logging: *logs
+    mem_limit: 64m
     depends_on:
       - backend
     ports:

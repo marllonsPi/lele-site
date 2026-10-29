@@ -3,3 +3,4 @@ CRON_TZ=America/Sao_Paulo
 BACKUP_DIR=/home/ubuntu/backups/crispim
 BACKUP_PASSPHRASE_FILE=/home/ubuntu/.crispim-backup.pass
 15 3 * * * nice -n 10 ionice -c3 /home/ubuntu/crispim-campos/deploy/backup.sh >> /home/ubuntu/backups/crispim/backup.log 2>&1
+30 4 * * 0 nice -n 10 /home/ubuntu/crispim-campos/deploy/manutencao.sh >> /home/ubuntu/backups/crispim/manutencao.log 2>&1

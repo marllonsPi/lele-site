@@ -7,8 +7,12 @@ import br.com.crispimcampos.gestao.importacao.XlsxLeitor.Linha;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -72,7 +76,50 @@ final class PlanilhaFinanceira {
 				naoReconhecidas.add(aba.nome());
 			}
 		}
+		parcelas = reconciliar(contratos, parcelas, ignorados);
 		return new Resultado(contratos, parcelas, despesas, ignorados, naoReconhecidas);
+	}
+
+	/**
+	 * Duas correcoes de planilha preenchida a mao: (1) o mesmo cliente escrito com as palavras em outra ordem ("PAULO E RIVEA MAIA"
+	 * na aba de recebimentos e "RIVEA E PAULO MAIA" em Processos) passa a usar o nome do contrato; (2) linha copiada do mes anterior,
+	 * sem status, com o mesmo rotulo, vencimento e valor de uma parcela ja lancada, nao e nova parcela e fica fora.
+	 */
+	static List<Parcela> reconciliar(List<Contrato> contratos, List<Parcela> parcelas, List<Ignorado> ignorados) {
+		Map<String, Contrato> porPalavras = new HashMap<>();
+		Set<String> ambiguos = new HashSet<>();
+		for (Contrato c : contratos) {
+			String k = chaveDePalavras(c.clienteNorm());
+			Contrato existente = porPalavras.putIfAbsent(k, c);
+			if (existente != null && !existente.clienteNorm().equals(c.clienteNorm())) {
+				ambiguos.add(k);
+			}
+		}
+		Set<String> vistos = new HashSet<>();
+		List<Parcela> saida = new ArrayList<>();
+		for (Parcela p : parcelas) {
+			Contrato c = porPalavras.get(chaveDePalavras(p.clienteNorm()));
+			if (c != null && !ambiguos.contains(chaveDePalavras(p.clienteNorm())) && !c.clienteNorm().equals(p.clienteNorm())) {
+				p = new Parcela(p.aba(), p.linha(), c.cliente(), c.clienteNorm(), p.vencimento(), p.vencimentoTexto(), p.valor(), p.periodo(),
+						p.rotulo(), p.numero(), p.totalParcelas(), p.situacao(), p.statusOrigem(), p.avisos());
+			}
+			if (p.vencimento() != null && p.totalParcelas() != null) {
+				String k = p.clienteNorm() + "|" + p.rotulo() + "|" + p.vencimento() + "|" + p.valor().stripTrailingZeros();
+				if (!vistos.add(k) && p.situacao() == Situacao.ABERTA && p.statusOrigem().isBlank()) {
+					ignorados.add(new Ignorado(p.aba(), p.linha(), p.cliente() + " | " + p.rotulo(),
+							"Repete a " + p.rotulo() + " ja lancada em mes anterior (mesmo vencimento e valor): nao e nova parcela"));
+					continue;
+				}
+			}
+			saida.add(p);
+		}
+		return saida;
+	}
+
+	/** Palavras do nome sem conectivos, ordenadas: "PAULO E RIVEA MAIA" e "RIVEA E PAULO MAIA" dao a mesma chave. */
+	private static String chaveDePalavras(String normalizado) {
+		return java.util.Arrays.stream(normalizado.split(" ")).filter(w -> !Set.of("E", "DE", "DA", "DO", "DOS", "DAS").contains(w))
+				.sorted().collect(java.util.stream.Collectors.joining(" "));
 	}
 
 	// ---- aba Processos
