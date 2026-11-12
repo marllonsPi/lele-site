@@ -19,6 +19,8 @@ Esta pasta (`crispim-campos`) e o ambiente "Sistema" do escritorio. Alem do sist
 | Conexao Google / captura por e-mail | `docs/13-conexao-google.md` |
 | Importacao da planilha financeira e do Drive | `docs/14-importacao.md` |
 | Tabelas de honorarios, sugestao, propostas, minuta e relatorios | `docs/15-honorarios.md` |
+| Ajuda, tour guiado, assistente e como manter o conteudo | `docs/16-ajuda-e-tour.md` |
+| Responder duvida de usuario / dar suporte sobre o sistema | `docs/17-suporte-claude.md` |
 | O que fazer a seguir / retomar em outra maquina | `continuar.md`, `estado.md`, `docs/04-roadmap.md` |
 
 ## Arquivos

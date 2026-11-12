@@ -36,6 +36,7 @@ export const ITENS_MENU: ItemMenu[] = [
   { rota: '/visibilidade', rotulo: 'Visibilidade', grupo: 'Administração', perfis: ['SOCIA'] },
   { rota: '/sistema', rotulo: 'Sistema', grupo: 'Administração', perfis: ['SOCIA'], mestre: true },
   { rota: '/seguranca', rotulo: 'Minha conta', grupo: 'Conta' },
+  { rota: '/ajuda', rotulo: 'Ajuda e tour', grupo: 'Conta' },
 ]
 
 export function itensPara(perfil: Perfil, mestre = false): ItemMenu[] {

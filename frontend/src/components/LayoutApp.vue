@@ -1,17 +1,31 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import logo from '../assets/logo-white.png'
 import { ROTULO_PERFIL } from '../api/sessao'
 import Operador from './Operador.vue'
+import Tour from './Tour.vue'
 import { useSessao } from '../composables/useSessao'
 import { useTema } from '../composables/useTema'
+import { useTour } from '../composables/useTour'
 import { itensPara, porGrupo } from '../router/navegacao'
 
 const { eu, sair } = useSessao()
 const { tema, alternar } = useTema()
 const roteador = useRouter()
 const menuAberto = ref(false)
+const tour = useTour()
+
+// o tour mostra itens do menu: no celular o menu precisa estar aberto durante esses passos
+watch(
+  () => [tour.ativo.value, tour.passo.value?.noMenu === true] as const,
+  ([ativo, noMenu]) => {
+    menuAberto.value = ativo && noMenu
+  },
+)
+onMounted(() => {
+  if (eu.value) tour.iniciarSePrimeiraVez(eu.value)
+})
 
 const grupos = computed(() => (eu.value ? porGrupo(itensPara(eu.value.perfil, eu.value.mestre === true)) : []))
 const iniciais = computed(() =>
@@ -54,12 +68,19 @@ async function encerrar() {
       <nav id="menu-principal" class="menu" aria-label="Principal">
         <section v-for="g in grupos" :key="g.grupo" class="menu-grupo">
           <h2 class="menu-titulo">{{ g.grupo }}</h2>
-          <router-link v-for="item in g.itens" :key="item.rota" :to="item.rota" @click="menuAberto = false">
+          <router-link
+            v-for="item in g.itens"
+            :key="item.rota"
+            :to="item.rota"
+            :data-tour="'menu' + (item.rota === '/' ? '-inicio' : item.rota)"
+            @click="menuAberto = false"
+          >
             {{ item.rotulo }}
           </router-link>
         </section>
       </nav>
       <Operador v-if="eu" />
+      <Tour v-if="eu" />
       <div v-if="eu" class="usuario">
         <span class="avatar" aria-hidden="true">{{ iniciais }}</span>
         <div class="usuario-dados">

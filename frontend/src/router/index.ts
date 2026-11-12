@@ -24,6 +24,7 @@ import SegurancaView from '../views/SegurancaView.vue'
 import HonorariosView from '../views/HonorariosView.vue'
 import ImportacaoView from '../views/ImportacaoView.vue'
 import SistemaView from '../views/SistemaView.vue'
+import AjudaView from '../views/AjudaView.vue'
 import NaoEncontradaView from '../views/NaoEncontradaView.vue'
 
 export function criarRoteador(historico: RouterHistory = createWebHistory(import.meta.env.BASE_URL)) {
@@ -59,6 +60,7 @@ export function criarRoteador(historico: RouterHistory = createWebHistory(import
           { path: 'comentarios', name: 'comentarios', component: ComentariosView, meta: { titulo: 'Comentários do site', perfis: ['SOCIA'] } },
           { path: 'sistema', name: 'sistema', component: SistemaView, meta: { titulo: 'Sistema', perfis: ['SOCIA'], mestre: true } },
           { path: 'seguranca', name: 'seguranca', component: SegurancaView, meta: { titulo: 'Minha conta' } },
+          { path: 'ajuda', name: 'ajuda', component: AjudaView, meta: { titulo: 'Ajuda e tour' } },
           { path: ':resto(.*)*', name: 'nao-encontrada', component: NaoEncontradaView, meta: { titulo: 'Página não encontrada' } },
         ],
       },

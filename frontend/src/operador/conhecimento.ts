@@ -7,6 +7,10 @@ export interface Verbete {
   passos?: string[]
   /** Comando do assistente que faz (ou abre) o que o verbete explica. */
   comando?: string
+  /** Vazio = todos os perfis; o assistente nao ensina o que a pessoa nao pode fazer. */
+  perfis?: string[]
+  /** So o acesso mestre (suporte). */
+  mestre?: boolean
 }
 
 /** Tudo o que o assistente sabe sobre o sistema (fonte: docs/00-especificacao.md e as telas). */
@@ -162,16 +166,142 @@ export const VERBETES: Verbete[] = [
   {
     id: 'atalhos',
     titulo: 'Atalhos do assistente',
-    gatilhos: ['ajuda', 'o que voce faz', 'atalho', 'ctrl k', 'comandos', 'como usar'],
+    gatilhos: ['o que voce faz', 'atalho', 'ctrl k', 'comandos', 'como usar o assistente'],
     resposta: 'Abra o assistente com Ctrl+K ou clicando no ✦. Digite o que quer: ele responde dúvidas sobre o sistema, abre telas e executa ações (com confirmação). Ele também avisa o que está pendente, como publicações a classificar e prazos para conferir.',
+  },
+  {
+    id: 'tour',
+    titulo: 'Tour guiado e Central de ajuda',
+    gatilhos: ['tour', 'tutorial', 'primeiros passos', 'comecar', 'sou nova', 'sou novo', 'nao sei usar', 'treinamento', 'central de ajuda', 'manual'],
+    resposta: 'O tour apresenta o sistema em poucos passos, do menu ao assistente, adaptado ao seu perfil. Ele abre sozinho no primeiro acesso e pode ser refeito quando quiser. A Central de ajuda reúne guias por tarefa, o significado das cores e siglas e as perguntas mais comuns.',
+    passos: ['Abra Ajuda e tour no menu (grupo Conta).', 'Clique em "Fazer o tour" para o passo a passo.', 'Ou digite "tour" aqui no assistente.'],
+    comando: 'tour',
+  },
+  {
+    id: 'area',
+    titulo: 'Área de atuação e cadastro incompleto',
+    gatilhos: ['area', 'area de atuacao', 'cadastro incompleto', 'area pendente', 'sem area', 'civel', 'familia', 'trabalhista', 'criminal'],
+    resposta: 'Todo cliente precisa de pelo menos uma área de atuação (pode ter várias); processo e contrato têm uma. Sem área o cadastro aparece como "incompleto" e o processo como "área pendente". Clientes criados a partir de publicação nascem incompletos: complete a área depois. Clientes, processos, painel e financeiro têm filtro por área.',
+    passos: ['Abra Clientes: o aviso no topo conta os cadastros incompletos (a ordem "Cadastro incompleto primeiro" os traz para cima).', 'Edite o cliente e escolha a(s) área(s).', 'Em Processos, resolva os de "área pendente".'],
+    comando: 'ir:/clientes',
+  },
+  {
+    id: 'audiencia-publicacao',
+    titulo: 'Audiência a partir de uma publicação',
+    gatilhos: ['audiencia publicacao', 'publicacao audiencia', 'classificar como audiencia', 'intimada audiencia', 'aud publicacao'],
+    resposta: 'Se a publicação intima para uma audiência, classifique-a como Audiência (AUD): informe data, hora, duração, modalidade e local ou link. A agenda nasce com a data da audiência, sem a regra do prazo interno de 3 dias úteis. O processo continua obrigatório e a classificação é das sócias.',
+    passos: ['Abra Publicações e clique em Classificar.', 'Escolha o tipo Audiência (AUD).', 'Preencha data, hora, duração, modalidade e local/link e salve.'],
+    comando: 'ir:/publicacoes',
+    perfis: ['SOCIA'],
+  },
+  {
+    id: 'atendimento-proposta',
+    titulo: 'Atendimento, proposta e contrato',
+    gatilhos: ['atendimento', 'proposta', 'orcamento', 'reuniao com cliente', 'fechar contrato', 'assinatura', 'assinar contrato', 'minuta', 'contrato de honorarios', 'quanto cobrar'],
+    resposta: 'No atendimento o advogado escolhe a seccional, a área e os serviços e o sistema mostra o mínimo da OAB, o valor da tabela do escritório, o valor sugerido, o êxito e o parcelamento. A proposta guarda o sugerido e o fechado. Gera a minuta do contrato em .docx; quando uma sócia marca como assinada, o contrato e as parcelas entram no financeiro.',
+    passos: ['Abra Atendimento e registre ou abra o atendimento do cliente.', 'No quadro de sugestão, escolha seccional, área e serviços.', 'Informe o valor fechado (abaixo do mínimo da OAB exige motivo e justificativa).', 'Gere a minuta; a sócia registra a assinatura.'],
+    comando: 'ir:/atendimento',
+  },
+  {
+    id: 'honorarios-tabela',
+    titulo: 'Tabelas de honorários (OAB e escritório)',
+    gatilhos: ['tabela de honorarios', 'tabela oab', 'urh', 'minimo da oab', 'abaixo do minimo', 'desconto pacote', 'valor sugerido', 'importar tabela', 'seccional'],
+    resposta: 'Em Honorários as sócias mantêm a tabela da OAB (por seccional, DF e SP) e a do escritório, separadas e versionadas: cada importação cria uma versão nova e a anterior vira histórico. Dá para editar itens, atualizar a URH (recalcula os mínimos) e ajustar a política (fator, descontos). Fechar abaixo do mínimo da OAB pede justificativa e entra no relatório. A tabela da OAB/SP ainda precisa ser enviada.',
+    comando: 'ir:/honorarios',
+    perfis: ['SOCIA'],
+  },
+  {
+    id: 'financeiro-painel',
+    titulo: 'Painel financeiro e parcelas vencidas',
+    gatilhos: ['recebido', 'em aberto', 'parcela vencida', 'inadimplencia', 'atraso de pagamento', 'despesa', 'painel financeiro', 'faturamento por area', 'a vencer', 'pago'],
+    resposta: 'O painel mostra recebido e em aberto por mês, parcelas vencidas com dias de atraso, o que vence em 7 e 30 dias e a receita por área. As sócias recebem um alerta diário de parcelas vencidas (sem nome de cliente na mensagem). Cada parcela aparece como a vencer, em atraso, paga ou cancelada. O contrato aceita valor zero quando só há êxito.',
+    passos: ['Abra o Painel (bloco financeiro) para o resumo.', 'Abra Financeiro para lançar contrato, parcela, custa ou despesa e atualizar a situação das parcelas.'],
+    comando: 'ir:/financeiro',
+    perfis: ['SOCIA'],
+  },
+  {
+    id: 'comentarios-site',
+    titulo: 'Comentários do site',
+    gatilhos: ['comentario', 'comentarios', 'depoimento', 'moderar', 'aprovar comentario', 'site publico', 'avaliacao'],
+    resposta: 'Os comentários enviados pelo site chegam por e-mail às sócias, com um link de moderação, e também ficam na fila de Comentários. Abrir o link não decide nada: é preciso clicar em Aprovar e publicar ou Rejeitar, e a primeira decisão vale. O aprovado aparece no site na hora. Sem e-mail configurado, o comentário fica só na fila.',
+    comando: 'ir:/comentarios',
+    perfis: ['SOCIA'],
+  },
+  {
+    id: 'drive-escritorio',
+    titulo: 'Drive do escritório e anexos',
+    gatilhos: ['drive', 'google drive', 'pasta do cliente', 'anexo', 'anexos', 'documento do cliente', 'documentos', 'upload', 'enviar arquivo'],
+    resposta: 'Anexos novos vão para a pasta do cliente e do processo no Drive do escritório (se não houver Drive conectado, ficam guardados no servidor). Em Drive do escritório a sócia conecta a conta Google, escolhe a pasta raiz e associa arquivos que já existem; um número CNJ no nome do arquivo ou da pasta sugere o processo. No cartão do cliente há a aba Documentos. Limite de 20 MB por arquivo.',
+    passos: ['Abra Drive do escritório e conecte sua conta Google.', 'Escolha a pasta raiz do escritório.', 'Associe os arquivos sugeridos aos clientes e processos.'],
+    comando: 'ir:/drive',
+  },
+  {
+    id: 'importacao',
+    titulo: 'Importação da planilha e do Drive (suporte)',
+    gatilhos: ['importar', 'importacao', 'planilha', 'previa', 'divergencia', 'xlsx', 'migrar dados'],
+    resposta: 'A importação lê a planilha financeira e as pastas de clientes do Drive e gera uma prévia com divergências. Cada item recebe uma decisão e nada é sobrescrito sem confirmação; no fim sai um relatório. É repetível sem duplicar. Fica restrita ao acesso mestre (suporte).',
+    comando: 'ir:/importacao',
+    perfis: ['SOCIA'],
+    mestre: true,
+  },
+  {
+    id: 'ordem-e-modal',
+    titulo: 'Ordenar listas e janelas de edição',
+    gatilhos: ['ordenar', 'ordem', 'classificar lista', 'alfabetica', 'editar', 'janela', 'modal', 'salvar', 'cancelar', 'esc'],
+    resposta: 'Criar e editar abre uma janela com Salvar e Cancelar; Esc, o X ou clicar fora fecham sem salvar. As listas (clientes, processos, prazos, contas) têm um seletor de ordem que o sistema lembra por tela neste navegador. Listas de nomes saem em ordem alfabética, sem diferenciar acento ou maiúscula.',
+  },
+  {
+    id: 'calendario',
+    titulo: 'Calendário e dias úteis',
+    gatilhos: ['calendario', 'feriado', 'feriados', 'dia util', 'dias uteis', 'recesso', 'suspensao', 'contagem de prazo'],
+    resposta: 'O prazo interno é calculado em dias úteis, descontando fins de semana, feriados e suspensões cadastrados no Calendário. Hoje o sistema cobre feriados nacionais de 2026 e 2027 e a suspensão de 20/12 a 20/01; feriados locais e recessos de tribunais devem ser acrescentados. Fora dos anos cobertos, o cálculo recusa em vez de errar em silêncio.',
+    comando: 'ir:/calendario',
+  },
+  {
+    id: 'dados-sigilo',
+    titulo: 'Sigilo, LGPD e auditoria',
+    gatilhos: ['lgpd', 'sigilo', 'auditoria', 'historico', 'quem alterou', 'privacidade', 'anonimizar', 'dados pessoais'],
+    resposta: 'Ações importantes ficam registradas com quem fez e quando (auditoria). Dados de clientes são tratados conforme a LGPD, e o servidor decide o acesso: esconder um menu não libera nem bloqueia ninguém sozinho. Mensagens de alerta não levam nomes de clientes. Nunca compartilhe sua senha: cada pessoa usa a própria conta.',
+  },
+  {
+    id: 'problemas',
+    titulo: 'Algo deu errado ou não aparece',
+    gatilhos: ['erro', 'nao aparece', 'nao consigo', 'sumiu', 'nao abre', 'acesso negado', 'sem permissao', 'travou', 'problema', 'suporte'],
+    resposta: 'Se um menu ou botão não aparece, o seu perfil provavelmente não tem acesso a essa função: peça a uma sócia. Se uma lista parece vazia, confira o filtro de área e a ordem. Se aparecer uma mensagem de erro, leia-a: ela diz o que falta. Persistindo, avise o suporte informando a tela e o que você tentava fazer.',
   },
 ]
 
 /** Dicas por tela: o que da para fazer onde a pessoa esta. */
 export const DICAS_DA_TELA: Record<string, string[]> = {
-  '/': ['Veja a agenda do dia e o que está vencido.'],
-  '/prazos': ['Lance prazos ligados a um processo; outra pessoa precisa conferir.'],
-  '/publicacoes': ['Classifique ou descarte (com motivo) o que está na fila.', 'Sem processo? Use "Cadastrar processo automaticamente".'],
+  '/': ['Veja a agenda do dia, o que está vencido e o que merece atenção primeiro.'],
+  '/painel': ['Acompanhe carga de trabalho, atrasos e o financeiro; filtre por área.'],
+  '/agenda': ['Cores: vermelho vencido, amarelo hoje, verde amanhã. Clique no item para detalhes, observações e concluir.'],
+  '/prazos': ['Lance prazos ligados a um processo; outra pessoa precisa conferir.', 'Use o seletor de ordem para ver primeiro o que vence antes.'],
+  '/conferencia': ['Confirme ou devolva (com motivo) o que foi lançado ou finalizado por outra pessoa.'],
+  '/publicacoes': ['Classifique ou descarte (com motivo) o que está na fila.', 'Sem processo? Use "Cadastrar processo automaticamente".', 'Intimação de audiência? Classifique como AUD.'],
+  '/atendimento': ['Registre o atendimento e use o quadro de sugestão de honorários.', 'Abaixo do mínimo da OAB exige motivo e justificativa.'],
   '/captura': ['Ajuste filtros, rode a captura agora ou ligue a diária.'],
-  '/processos': ['Cadastre o processo com cliente e advogado responsável.'],
+  '/clientes': ['Complete a área de atuação dos cadastros incompletos.', 'No cartão do cliente há a aba Documentos.'],
+  '/processos': ['Cadastre o processo com cliente e advogado responsável.', 'Resolva os processos com "área pendente".'],
+  '/modelos': ['Modelos organizados por tipo e área do direito.'],
+  '/calendario': ['Mantenha feriados locais e suspensões em dia: eles definem o cálculo dos prazos.'],
+  '/relatorios': ['Relatório ao cliente só sai em PDF depois de revisado e aprovado.'],
+  '/financeiro': ['Lance contratos, parcelas, custas e despesas; atualize a situação das parcelas pagas.'],
+  '/honorarios': ['Atualize a URH e a política aqui; as versões antigas ficam no histórico.'],
+  '/comentarios': ['Aprovar publica no site na hora; a primeira decisão vale.'],
+  '/drive': ['Conecte sua conta Google e escolha a pasta raiz do escritório.'],
+  '/usuarios': ['Cada pessoa tem perfil, OABs e filtros de captura próprios.'],
+  '/visibilidade': ['Defina quem enxerga o quê, por titular da publicação.'],
+  '/seguranca': ['Ative a verificação em duas etapas e confira seu e-mail de alertas.'],
+  '/importacao': ['Fluxo: prévia, decisão por item, confirmação e relatório. Nada é sobrescrito sem decisão.'],
+  '/sistema': ['Área do acesso mestre: saúde do sistema e rotinas de apoio.'],
+  '/ajuda': ['Refaça o tour quando quiser e consulte os guias por tarefa.'],
 }
+
+/** Verbetes que o perfil logado pode usar (o assistente nao ensina o que a pessoa nao faz). */
+export function verbetesPara(eu: { perfil: string; mestre?: boolean }): Verbete[] {
+  return VERBETES.filter((v) => (!v.perfis || v.perfis.includes(eu.perfil)) && (!v.mestre || eu.mestre === true))
+}
+
+/** Perguntas de exemplo para quem abre o assistente sem saber o que perguntar. */
+export const EXEMPLOS = ['Como lanço um prazo?', 'O que significam as cores da agenda?', 'Quem pode conferir um prazo?', 'Como classifico uma publicação?', 'Como funciona o tour?']

@@ -9,7 +9,7 @@ export interface Comando {
   sinonimos: string[]
   /** Acoes com efeito pedem confirmacao antes de rodar. */
   confirmar?: string
-  acao: { tipo: 'rota'; rota: string } | { tipo: 'captura-agora' } | { tipo: 'captura-diaria'; ligar: boolean } | { tipo: 'tema' } | { tipo: 'sair' }
+  acao: { tipo: 'rota'; rota: string } | { tipo: 'captura-agora' } | { tipo: 'captura-diaria'; ligar: boolean } | { tipo: 'tema' } | { tipo: 'sair' } | { tipo: 'tour' }
 }
 
 export function semAcento(t: string): string {
@@ -49,6 +49,7 @@ export function comandosPara(eu: Eu): Comando[] {
     )
   }
   lista.push(
+    { id: 'tour', titulo: 'Fazer o tour do sistema', descricao: 'Passo a passo guiado, adaptado ao seu perfil', sinonimos: ['tutorial', 'primeiros passos', 'como usar', 'treinamento', 'ajuda'], acao: { tipo: 'tour' } },
     { id: 'tema', titulo: 'Alternar tema claro/escuro', descricao: 'Aparência', sinonimos: ['escuro', 'claro', 'dark', 'modo'], acao: { tipo: 'tema' } },
     { id: 'sair', titulo: 'Sair do sistema', descricao: 'Encerra a sessão', sinonimos: ['logout', 'encerrar'], confirmar: 'Sair do sistema?', acao: { tipo: 'sair' } },
   )

@@ -5,17 +5,19 @@ import { carregarPrazos } from '../api/agenda'
 import { executarCaptura, ligarAgendamento, listarPublicacoes } from '../api/publicacoes'
 import { hojeIso } from '../utils/datas'
 import { buscar, comandosPara, responder, type Comando } from '../operador/comandos'
-import { DICAS_DA_TELA, VERBETES } from '../operador/conhecimento'
+import { DICAS_DA_TELA, EXEMPLOS, verbetesPara } from '../operador/conhecimento'
 import { sugestoesPara } from '../operador/sugestoes'
 import { useFeedback } from '../composables/useFeedback'
 import { useSessao } from '../composables/useSessao'
 import { useTema } from '../composables/useTema'
+import { useTour } from '../composables/useTour'
 import Feedback from './Feedback.vue'
 
 const roteador = useRouter()
 const rotaAtual = useRoute()
 const { eu, sair } = useSessao()
 const { alternar } = useTema()
+const tour = useTour()
 const { erro, aviso, executar, ocupado } = useFeedback()
 
 const aberto = ref(false)
@@ -31,7 +33,7 @@ const fataisProximos = ref(0)
 const sugestoes = computed(() =>
   sugestoesPara({ rota: rotaAtual.path, aClassificar: aClassificar.value, paraConferir: paraConferir.value, fataisProximos: fataisProximos.value }, todos.value),
 )
-const respostas = computed(() => responder(VERBETES, consulta.value))
+const respostas = computed(() => (eu.value ? responder(verbetesPara(eu.value), consulta.value) : []))
 const dicas = computed(() => DICAS_DA_TELA[rotaAtual.path] ?? [])
 const dispensada = ref('')
 const balao = computed(() => (!aberto.value && sugestoes.value[0] && dispensada.value !== sugestoes.value[0].texto ? sugestoes.value[0] : null))
@@ -64,6 +66,7 @@ function aceitar(comando: string) {
 watch(() => rotaAtual.path, atualizarPendencias)
 
 const opcoes = computed(() => buscar(todos.value, consulta.value))
+const semResultado = computed(() => consulta.value.trim().length > 2 && respostas.value.length === 0 && opcoes.value.length === 0)
 
 watch(consulta, () => {
   indice.value = 0
@@ -91,6 +94,9 @@ async function rodar(c: Comando) {
   } else if (a.tipo === 'tema') {
     alternar()
     fechar()
+  } else if (a.tipo === 'tour') {
+    fechar()
+    if (eu.value) tour.iniciar(eu.value)
   } else if (a.tipo === 'sair') {
     await sair()
     await roteador.replace({ name: 'login' })
@@ -149,7 +155,7 @@ defineExpose({ abrir })
       <button type="button" class="botao-primario" @click="aceitar(balao.comando)">Sim, faça</button>
       <button type="button" class="botao-link" @click="dispensada = balao.texto">Agora não</button>
     </div>
-    <button type="button" class="assistente-botao" title="Assistente (Ctrl+K)" aria-label="Abrir o assistente" @click="abrir">
+    <button type="button" class="assistente-botao" data-tour="assistente" title="Assistente (Ctrl+K)" aria-label="Abrir o assistente" @click="abrir">
       <span aria-hidden="true">✦</span>
     </button>
   </div>
@@ -176,11 +182,20 @@ defineExpose({ abrir })
           <b>{{ v.titulo }}</b>
           <p>{{ v.resposta }}</p>
           <ol v-if="v.passos"><li v-for="p in v.passos" :key="p">{{ p }}</li></ol>
-          <button v-if="v.comando" type="button" class="botao-secundario" @click="aceitar(v.comando)">Fazer isso para mim</button>
+          <button v-if="v.comando && todos.some((c) => c.id === v.comando)" type="button" class="botao-secundario" @click="aceitar(v.comando)">Fazer isso para mim</button>
         </div>
         <div v-if="!consulta.trim() && dicas.length" class="operador-dicas">
           <b class="suave">Nesta tela</b>
           <ul><li v-for="d in dicas" :key="d">{{ d }}</li></ul>
+        </div>
+ <div v-if="!consulta.trim()" class="operador-exemplos">
+          <b class="suave">Você pode perguntar</b>
+          <div><button v-for="x in EXEMPLOS" :key="x" type="button" class="botao-link" @click="consulta = x">{{ x }}</button></div>
+        </div>
+        <div v-if="semResultado" class="operador-resposta" role="status">
+          <b>Não encontrei isso</b>
+          <p>Ainda não sei responder a essa pergunta. Tente outras palavras (por exemplo "prazo", "publicação", "honorários") ou veja os guias na Central de ajuda.</p>
+          <button type="button" class="botao-secundario" @click="aceitar('ir:/ajuda')">Abrir a Central de ajuda</button>
         </div>
         <div v-if="!consulta.trim() && sugestoes.length" class="operador-sugestoes">
           <button v-for="g in sugestoes" :key="g.comando" type="button" class="botao-secundario" @click="aceitar(g.comando)">{{ g.texto }}</button>
@@ -214,6 +229,7 @@ defineExpose({ abrir })
 .operador-resposta { background: rgb(127 127 127 / 0.12); border-radius: 8px; padding: 0.6rem 0.75rem; margin: 0.5rem 0; }
 .operador-resposta p { margin: 0.3rem 0; }
 .operador-resposta ol { margin: 0.3rem 0 0.5rem 1.2rem; padding: 0; }
+.operador-exemplos div { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin: 0.2rem 0 0.5rem; }
 .operador-dicas ul { margin: 0.2rem 0 0.4rem 1.2rem; padding: 0; }
 .operador-sugestoes { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.5rem 0; }
 .operador-veu { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1rem 1rem; z-index: 100; }

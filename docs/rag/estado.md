@@ -37,3 +37,7 @@ Atualizado em 2026-10-21. Fato novo substitui o obsoleto no lugar; historico det
   sócias; a classificação fecha a publicação e registra auditoria/evento.
 - A validação completa ficou pendente nesta máquina: `JAVA_HOME` e `npm` não
   estão disponíveis. `git diff --check` foi aprovado.
+
+## 2026-11-12 — ajuda, tour e assistente (local, não implantado, não commitado)
+- Novos: tour guiado por perfil (`tour/`, `useTour`, `Tour.vue`, abre no 1º acesso), Central de ajuda `/ajuda` (menu Conta) e assistente ampliado (34 verbetes filtrados por perfil, dicas em todas as telas, exemplos de pergunta, aviso "não encontrei"; comando "tour"). Detalhes e regra de manutenção: `docs/16-ajuda-e-tour.md`.
+- Validado: backend 259 testes, 0 falhas (1 ignorado); frontend vue-tsc, 135 testes e build ok; tour conferido no navegador (desktop e celular) com API simulada.
