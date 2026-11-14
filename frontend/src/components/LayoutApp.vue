@@ -3,8 +3,11 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import logo from '../assets/logo-white.png'
 import { ROTULO_PERFIL } from '../api/sessao'
+import AgendaLateral from './AgendaLateral.vue'
+import AgendarModal from './AgendarModal.vue'
 import Operador from './Operador.vue'
 import Tour from './Tour.vue'
+import { useAgendaLateral } from '../composables/useAgendaLateral'
 import { useSessao } from '../composables/useSessao'
 import { useTema } from '../composables/useTema'
 import { useTour } from '../composables/useTour'
@@ -14,6 +17,8 @@ const { eu, sair } = useSessao()
 const { tema, alternar } = useTema()
 const roteador = useRouter()
 const menuAberto = ref(false)
+const agendaAberta = ref(false)
+const { recolhida: agendaRecolhida, urgentes } = useAgendaLateral()
 const tour = useTour()
 
 // o tour mostra itens do menu: no celular o menu precisa estar aberto durante esses passos
@@ -45,7 +50,7 @@ async function encerrar() {
 </script>
 
 <template>
-  <div class="layout">
+  <div class="layout" :class="{ 'agenda-recolhida': agendaRecolhida }">
     <header class="topo">
       <button
         type="button"
@@ -58,6 +63,9 @@ async function encerrar() {
         <span aria-hidden="true">☰</span>
       </button>
       <span class="marca">Crispim &amp; Campos</span>
+      <button type="button" class="botao-icone agenda-toggle" :aria-expanded="agendaAberta" @click="agendaAberta = !agendaAberta">
+        Agenda<span v-if="urgentes" class="contagem-topo"> {{ urgentes }}</span>
+      </button>
     </header>
 
     <div v-if="menuAberto" class="veu" @click="menuAberto = false" />
@@ -93,6 +101,10 @@ async function encerrar() {
         <button type="button" class="botao-secundario" @click="encerrar">Sair</button>
       </div>
     </aside>
+
+    <div v-if="agendaAberta" class="veu" @click="agendaAberta = false" />
+    <AgendaLateral v-if="eu" :aberta="agendaAberta" @fechar="agendaAberta = false" />
+    <AgendarModal v-if="eu" />
 
     <main id="conteudo" class="conteudo" tabindex="-1">
       <router-view />

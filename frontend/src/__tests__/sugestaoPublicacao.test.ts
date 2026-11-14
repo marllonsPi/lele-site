@@ -21,3 +21,17 @@ describe('sugestaoPublicacao', () => {
     expect(s.dias).toBe(5)
   })
 })
+
+describe('novos tipos na sugestao', () => {
+  it.each([
+    ['Apresente a réplica à contestação em 15 dias.', 'REP'],
+    ['Intime-se para apresentar razões finais.', 'RZF'],
+    ['Intimem-se as partes para especificar provas.', 'MPR'],
+    ['Intime-se para emendar a inicial.', 'EMI'],
+    ['Intime-se para iniciar o cumprimento de sentença.', 'CSE'],
+    ['Designada audiência de conciliação; proposta de acordo.', 'ACJ'],
+    ['Despacho: aguarde-se.', 'DSP'],
+  ])('%s -> %s', (texto, tipo) => {
+    expect(sugerir(texto).tipo).toBe(tipo)
+  })
+})

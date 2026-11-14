@@ -25,7 +25,9 @@ public class DadosParaCliente {
 	public record ProximoPasso(TipoAgendamento tipo, LocalDate data, LocalTime hora, Modalidade modalidade, String localOuLink) {
 	}
 
-	private static final Set<TipoAgendamento> PECAS = Set.of(TipoAgendamento.INI, TipoAgendamento.CON, TipoAgendamento.MAN, TipoAgendamento.REC);
+	private static final Set<TipoAgendamento> PECAS = Set.of(TipoAgendamento.INI, TipoAgendamento.CON, TipoAgendamento.MAN, TipoAgendamento.REC,
+			TipoAgendamento.RZF, TipoAgendamento.CSE, TipoAgendamento.MPR, TipoAgendamento.REP, TipoAgendamento.EMI,
+			TipoAgendamento.ACJ, TipoAgendamento.ACE);
 	private static final Set<StatusAgendamento> ABERTOS = Set.of(StatusAgendamento.AGUARDANDO_CONFERENCIA_PRAZO,
 			StatusAgendamento.PENDENTE, StatusAgendamento.DEVOLVIDO);
 	private static final Set<StatusAgendamento> CONCLUIDOS = Set.of(StatusAgendamento.EM_CONFERENCIA_SUPERVISOR,

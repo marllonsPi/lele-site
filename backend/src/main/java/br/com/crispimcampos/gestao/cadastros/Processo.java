@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -53,6 +54,18 @@ class Processo {
 	@Column(nullable = false)
 	private boolean ativo = true;
 
+	@Column(name = "concluido_em")
+	private Instant concluidoEm;
+
+	@Column(name = "concluido_por")
+	private Long concluidoPor;
+
+	@Column(name = "cliente_atualizado_em")
+	private Instant clienteAtualizadoEm;
+
+	@Column(name = "cliente_atualizado_por")
+	private Long clienteAtualizadoPor;
+
 	protected Processo() {
 	}
 
@@ -77,6 +90,21 @@ class Processo {
 		this.area = area;
 	}
 
+	void concluir(Long por, Instant quando) {
+		this.concluidoEm = quando;
+		this.concluidoPor = por;
+	}
+
+	void reabrir() {
+		this.concluidoEm = null;
+		this.concluidoPor = null;
+	}
+
+	void clienteAtualizado(Long por, Instant quando) {
+		this.clienteAtualizadoEm = quando;
+		this.clienteAtualizadoPor = por;
+	}
+
 	void desativar() {
 		this.ativo = false;
 	}
@@ -92,4 +120,8 @@ class Processo {
 	Cliente getCliente() { return cliente; }
 	Long getAdvogadoId() { return advogadoId; }
 	boolean isAtivo() { return ativo; }
+	Instant getConcluidoEm() { return concluidoEm; }
+	Long getConcluidoPor() { return concluidoPor; }
+	Instant getClienteAtualizadoEm() { return clienteAtualizadoEm; }
+	Long getClienteAtualizadoPor() { return clienteAtualizadoPor; }
 }

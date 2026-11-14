@@ -2,19 +2,23 @@ import { api } from './http'
 
 export type TipoInterno =
   | 'AGENDA_DIA'
+  | 'AGENDA_SEMANA'
   | 'AGENDA_USUARIO'
   | 'PENDENTES'
   | 'VENCIDOS'
   | 'FINALIZADOS'
   | 'ATENDIMENTOS'
+  | 'PROCESSOS_CONCLUIDOS'
   | 'FINANCEIRO_CLIENTE'
 
 export const ROTULO_TIPO_INTERNO: Record<TipoInterno, string> = {
   AGENDA_DIA: 'Agenda do dia',
+  AGENDA_SEMANA: 'Agenda da semana (de uma pessoa)',
   AGENDA_USUARIO: 'Agenda de uma pessoa',
   PENDENTES: 'Pendentes',
   VENCIDOS: 'Vencidos',
   FINALIZADOS: 'Finalizados',
+  PROCESSOS_CONCLUIDOS: 'Processos concluídos',
   ATENDIMENTOS: 'Atendimentos',
   FINANCEIRO_CLIENTE: 'Financeiro de um cliente',
 }
@@ -47,6 +51,7 @@ function consulta(f: FiltrosInternos): string {
 export const gerarInterno = (tipo: TipoInterno, f: FiltrosInternos) =>
   api<RelatorioDados>('GET', `/api/relatorios/internos/${tipo}${consulta(f)}`)
 export const urlPdfInterno = (tipo: TipoInterno, f: FiltrosInternos) => `/api/relatorios/internos/${tipo}/pdf${consulta(f)}`
+export const urlXlsxInterno = (tipo: TipoInterno, f: FiltrosInternos) => `/api/relatorios/internos/${tipo}/xlsx${consulta(f)}`
 export const enviarInternoAsSocias = (tipo: TipoInterno, f: FiltrosInternos) =>
   api<{ enviados: number }>('POST', `/api/relatorios/internos/${tipo}/enviar${consulta(f)}`)
 

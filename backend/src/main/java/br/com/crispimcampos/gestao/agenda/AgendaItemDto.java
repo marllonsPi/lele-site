@@ -10,7 +10,7 @@ public record AgendaItemDto(Long id, Long processoId, Long clienteId, TipoAgenda
 		String descricao, Long responsavelId, Long criadoPor, boolean urgente, StatusAgendamento status,
 		LocalDate data, LocalTime hora, Integer duracaoMin, Modalidade modalidade, String localOuLink,
 		LocalDate inicioPrazo, LocalDate prazoInterno, LocalDate prazoFatal, StatusVisual statusVisual,
-		boolean alertaAudiencia, boolean aguardandoConferenciaPrazo) {
+		boolean alertaAudiencia, boolean aguardandoConferenciaPrazo, String providencia) {
 
 	static final int DIAS_ALERTA_AUDIENCIA = 10;
 
@@ -30,6 +30,6 @@ public record AgendaItemDto(Long id, Long processoId, Long clienteId, TipoAgenda
 				a.getDescricao(), a.getResponsavelId(), a.getCriadoPor(), a.isUrgente(), a.getStatus(), data, hora,
 				a.getDuracaoMin(), a.getModalidade(), a.getLocalOuLink(), a.getInicioPrazo(), a.getPrazoInterno(),
 				a.getPrazoFatal(), StatusVisual.de(data, hoje), alerta,
-				a.getStatus() == StatusAgendamento.AGUARDANDO_CONFERENCIA_PRAZO);
+				a.getStatus() == StatusAgendamento.AGUARDANDO_CONFERENCIA_PRAZO, a.getProvidencia());
 	}
 }

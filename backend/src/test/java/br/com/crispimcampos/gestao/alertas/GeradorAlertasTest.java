@@ -20,13 +20,13 @@ class GeradorAlertasTest {
 
 	static AgendaItemDto prazo(long id, long resp, LocalDate interno, LocalDate fatal) {
 		return new AgendaItemDto(id, 10L, null, TipoAgendamento.CON, "x", null, resp, 1L, false, StatusAgendamento.PENDENTE,
-				interno, null, null, null, null, interno.minusDays(5), interno, fatal, StatusVisual.NENHUM, false, false);
+				interno, null, null, null, null, interno.minusDays(5), interno, fatal, StatusVisual.NENHUM, false, false, null);
 	}
 
 	static AgendaItemDto compromisso(long id, TipoAgendamento tipo, long resp, LocalDate dia) {
 		return new AgendaItemDto(id, tipo == TipoAgendamento.AUD ? 10L : null, null, tipo, "x", null, resp, 1L, false,
 				StatusAgendamento.PENDENTE, dia, LocalTime.of(10, 0), 60, Modalidade.ONLINE, "x", null, null, null,
-				StatusVisual.NENHUM, false, false);
+				StatusVisual.NENHUM, false, false, null);
 	}
 
 	List<NovaNotificacao> gerar(AgendaItemDto... itens) {

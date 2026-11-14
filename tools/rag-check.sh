@@ -6,7 +6,7 @@ fail=0
 err() { echo "ERRO: $*"; fail=$((fail+1)); }
 for f in CLAUDE.md README.md docs/00-especificacao.md docs/01-arquitetura.md docs/02-modelo-de-dados.md \
   docs/03-permissoes-e-regras.md docs/04-roadmap.md docs/05-pendencias.md docs/06-padroes-engenharia.md \
-  docs/rag/index.md docs/rag/invariantes.md docs/rag/decisions.md docs/rag/estado.md docs/rag/licoes.md; do
+  docs/rag/index.md docs/rag/invariantes.md docs/rag/decisions.md docs/rag/estado.md docs/rag/estado-entregas.md docs/rag/licoes.md; do
   [ -f "$f" ] || err "$f ausente"
 done
 for f in docs/rag/*.md; do

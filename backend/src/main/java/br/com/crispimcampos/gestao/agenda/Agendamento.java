@@ -64,7 +64,7 @@ class Agendamento {
 	@Column(name = "conferido_em")
 	private Instant conferidoEm;
 
-	@Column(name = "inicio_em", updatable = false)
+	@Column(name = "inicio_em")
 	private Instant inicioEm;
 
 	@Column(name = "duracao_min")
@@ -87,6 +87,12 @@ class Agendamento {
 
 	@Column(name = "finalizado_em")
 	private Instant finalizadoEm;
+
+	@Column(name = "criado_em", insertable = false, updatable = false)
+	private Instant criadoEm;
+
+	@Column(name = "providencia")
+	private String providencia;
 
 	protected Agendamento() {
 	}
@@ -175,6 +181,25 @@ class Agendamento {
 		this.status = porEstagiario ? StatusAgendamento.EM_CONFERENCIA_SUPERVISOR : StatusAgendamento.EM_CONFERENCIA_SOCIA;
 	}
 
+	/** Move a data de trabalho do prazo (interno) sem tocar no prazo fatal: nao exige nova conferencia. */
+	void reagendarInterno(LocalDate novoInterno) {
+		if (!tipo.ehPrazo()) {
+			throw new IllegalStateException("So prazo tem data interna");
+		}
+		if (prazoFatal != null && novoInterno.isAfter(prazoFatal)) {
+			throw new IllegalStateException("A data de trabalho nao pode passar do prazo fatal");
+		}
+		this.prazoInterno = novoInterno;
+	}
+
+	/** Move a audiencia ou o atendimento para outro horario (mesma duracao). */
+	void reagendarCompromisso(Instant novoInicio) {
+		if (tipo.ehPrazo()) {
+			throw new IllegalStateException("Prazo nao tem hora marcada");
+		}
+		this.inicioEm = novoInicio;
+	}
+
 	void aprovarPeloSupervisor() {
 		if (status != StatusAgendamento.EM_CONFERENCIA_SUPERVISOR) {
 			throw new IllegalStateException("O item nao aguarda o supervisor");
@@ -197,6 +222,9 @@ class Agendamento {
 		this.status = StatusAgendamento.DEVOLVIDO;
 	}
 
+	Instant getCriadoEm() { return criadoEm; }
+	String getProvidencia() { return providencia; }
+	void definirProvidencia(String texto) { this.providencia = texto; }
 	Long getFinalizadoPor() { return finalizadoPor; }
 	Instant getFinalizadoEm() { return finalizadoEm; }
 	Long getId() { return id; }

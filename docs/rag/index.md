@@ -29,6 +29,7 @@ Esta pasta (`crispim-campos`) e o ambiente "Sistema" do escritorio. Alem do sist
 | `invariantes.md` | Regras que nunca podem ser quebradas |
 | `decisions.md` | Decisoes tomadas (ADR curto, com data) |
 | `estado.md` | Estado vigente (fase, o que existe, proximo passo) |
+| `estado-entregas.md` | Historico das entregas de outubro (movido de `estado.md`) |
 | `continuar.md` | Retomada: ambiente, proximos passos, itens fora do Git, armadilhas |
 | `licoes.md` | Erros e armadilhas para nao repetir |
 

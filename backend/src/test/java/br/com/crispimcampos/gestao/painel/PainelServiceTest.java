@@ -26,7 +26,7 @@ class PainelServiceTest {
 		return new AgendaItemDto(id, 1L, null, tipo, "x", null, resp, 1L, urgente,
 				aguardandoPrazo ? StatusAgendamento.AGUARDANDO_CONFERENCIA_PRAZO : StatusAgendamento.PENDENTE, data,
 				tipo == TipoAgendamento.AUD || tipo == TipoAgendamento.ATD ? LocalTime.of(10, 0) : null, null, null, null,
-				null, null, null, StatusVisual.NENHUM, false, aguardandoPrazo);
+				null, null, null, StatusVisual.NENHUM, false, aguardandoPrazo, null);
 	}
 
 	@Test

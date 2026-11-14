@@ -104,7 +104,7 @@ class PostgresRealTest {
 	@Test
 	void migracoesAplicadasEMapeamentoValido() {
 		Integer aplicadas = jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class);
-		assertThat(aplicadas).isEqualTo(26);
+		assertThat(aplicadas).isEqualTo(29);
 	}
 
 	@Test
@@ -352,6 +352,12 @@ class PostgresRealTest {
 	void bancoImpedeAlterarAuditoriaEObservacoes() {
 		assertThatThrownBy(() -> jdbc.update("update log_auditoria set acao = 'X'")).hasMessageContaining("somente de insercao");
 		assertThatThrownBy(() -> jdbc.update("delete from observacao_agendamento")).hasMessageContaining("somente de insercao");
+		int inseridas = jdbc.update("insert into nota_processo (processo_id, autor_id, texto) "
+				+ "select p.id, u.id, 'nota ficticia' from processo p, usuario u limit 1");
+		if (inseridas == 1) {
+			assertThatThrownBy(() -> jdbc.update("delete from nota_processo")).hasMessageContaining("somente de insercao");
+			assertThatThrownBy(() -> jdbc.update("update nota_processo set texto = 'x'")).hasMessageContaining("somente de insercao");
+		}
 	}
 
 	@Test
@@ -460,6 +466,12 @@ class PostgresRealTest {
 		assertThat(internos.gerar(socia, RelatoriosInternosService.Tipo.ATENDIMENTOS, LocalDate.now().minusDays(5), LocalDate.now(), null, null).linhas()).isNotEmpty();
 		assertThatThrownBy(() -> internos.gerar(wendell, RelatoriosInternosService.Tipo.FINANCEIRO_CLIENTE, null, null, null, 1L)).isInstanceOf(SecurityException.class);
 		assertThatThrownBy(() -> internos.gerar(wendell, RelatoriosInternosService.Tipo.AGENDA_USUARIO, null, null, socia.id(), null)).isInstanceOf(SecurityException.class);
+		var semanaDoWendell = internos.gerar(socia, RelatoriosInternosService.Tipo.AGENDA_SEMANA, LocalDate.now(), LocalDate.now().plusDays(6), wendell.id(), null);
+		assertThat(semanaDoWendell.colunas()).contains("Cliente", "Prazo fatal", "Prazo do escritorio");
+		assertThat(semanaDoWendell.linhas()).allSatisfy(l -> assertThat(l.get(9)).contains("Advogado D"));
+		assertThat(internos.gerar(wendell, RelatoriosInternosService.Tipo.AGENDA_SEMANA, null, null, socia.id(), null).linhas())
+				.as("quem nao e socia exporta so a propria agenda, mesmo pedindo outra pessoa").allSatisfy(l -> assertThat(l.get(9)).contains("Advogado D"));
+		assertThat(new String(internos.xlsx(socia, RelatoriosInternosService.Tipo.AGENDA_SEMANA, null, null, wendell.id(), null), 0, 2)).isEqualTo("PK");
 		assertThat(new String(internos.pdf(socia, RelatoriosInternosService.Tipo.PENDENTES, null, null, null, null), 0, 5)).isEqualTo("%PDF-");
 		assertThat(internos.enviarAsSocias(socia, RelatoriosInternosService.Tipo.PENDENTES, null, null, null, null)).isEqualTo(2);
 		assertThatThrownBy(() -> internos.enviarAsSocias(wendell, RelatoriosInternosService.Tipo.PENDENTES, null, null, null, null)).isInstanceOf(SecurityException.class);

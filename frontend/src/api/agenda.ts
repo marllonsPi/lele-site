@@ -1,6 +1,8 @@
 import { api } from './http'
 
-export type TipoAgendamento = 'CTR' | 'INI' | 'CON' | 'MAN' | 'AUD' | 'REC' | 'ATD'
+export type TipoAgendamento =
+  | 'CTR' | 'INI' | 'CON' | 'MAN' | 'AUD' | 'REC' | 'ATD'
+  | 'RZF' | 'CSE' | 'MPR' | 'REP' | 'EMI' | 'DSP' | 'ACJ' | 'ACE'
 export type StatusAgendamento =
   | 'AGUARDANDO_CONFERENCIA_PRAZO'
   | 'PENDENTE'
@@ -16,10 +18,18 @@ export const ROTULO_TIPO: Record<TipoAgendamento, string> = {
   CTR: 'Controladoria',
   INI: 'Petição inicial',
   CON: 'Contestação',
-  MAN: 'Manifestação',
+  MAN: 'Manifestação (comum)',
   AUD: 'Audiência',
   REC: 'Recurso',
   ATD: 'Atendimento',
+  RZF: 'Razões finais',
+  CSE: 'Cumprimento de sentença',
+  MPR: 'Manifestação de prova',
+  REP: 'Réplica',
+  EMI: 'Emenda à inicial',
+  DSP: 'Despacho',
+  ACJ: 'Acordo judicial',
+  ACE: 'Acordo extrajudicial',
 }
 
 export const ROTULO_STATUS: Record<StatusAgendamento, string> = {
@@ -38,7 +48,7 @@ export const ROTULO_MODALIDADE: Record<Modalidade, string> = {
   TELEFONE: 'Telefone',
 }
 
-export const TIPOS_PRAZO: TipoAgendamento[] = ['CTR', 'INI', 'CON', 'MAN', 'REC']
+export const TIPOS_PRAZO: TipoAgendamento[] = ['CTR', 'INI', 'CON', 'MAN', 'REC', 'RZF', 'CSE', 'MPR', 'REP', 'EMI', 'DSP', 'ACJ', 'ACE']
 
 export interface ItemAgenda {
   id: number
@@ -62,6 +72,7 @@ export interface ItemAgenda {
   statusVisual: StatusVisual
   alertaAudiencia: boolean
   aguardandoConferenciaPrazo: boolean
+  providencia: string | null
 }
 
 export interface Prazo {
@@ -136,7 +147,34 @@ export interface ProcessoResumo {
   clienteNome: string
   advogadoId: number
   ativo: boolean
+  concluidoEm?: string | null
+  clienteAtualizadoEm?: string | null
+  varaComarca?: string | null
+  classe?: string | null
+  situacao?: string | null
+  area?: string | null
+  partes?: { id: number; nome: string; papel: string }[]
 }
+
+export type TipoEvento = 'LANCADO' | 'PRAZO_CONFERIDO' | 'FINALIZADO' | 'CONFERIDO' | 'DEVOLVIDO' | 'OBSERVACAO' | 'ANEXO' | 'NOTA'
+
+export interface EventoLinha {
+  tipo: TipoEvento
+  quando: string
+  titulo: string
+  detalhe: string | null
+  autorId: number | null
+  agendamentoId: number
+}
+
+export interface LinhaDoTempoApi {
+  agendamentoId: number
+  processoId: number | null
+  itens: ItemAgenda[]
+  eventos: EventoLinha[]
+}
+
+export const carregarLinhaDoTempo = (id: number) => api<LinhaDoTempoApi>('GET', `/api/agendamentos/${id}/linha-do-tempo`)
 
 export const carregarAgenda = (usuarioId?: number) =>
   api<ItemAgenda[]>('GET', '/api/agenda' + (usuarioId ? `?usuarioId=${usuarioId}` : ''))
@@ -182,3 +220,26 @@ export interface ClienteResumo {
   nome: string
 }
 export const carregarClientes = () => api<ClienteResumo[]>('GET', '/api/clientes')
+
+/** Anota no processo o que ja foi feito (aparece na linha do tempo para os demais advogados). */
+export const anotarNoProcesso = (agendamentoId: number, texto: string) =>
+  api<LinhaDoTempoApi>('POST', `/api/agendamentos/${agendamentoId}/notas-do-processo`, { json: { texto } })
+
+/** Conclui o processo: sai da agenda e passa a constar como concluido nos relatorios. */
+export const concluirProcesso = (id: number) => api<ProcessoResumo>('POST', `/api/processos/${id}/concluir`)
+export const reabrirProcesso = (id: number) => api<ProcessoResumo>('POST', `/api/processos/${id}/reabrir`)
+/** Registra que o cliente ja foi avisado das movimentacoes ate agora. */
+export const marcarClienteAtualizado = (id: number) => api<ProcessoResumo>('POST', `/api/processos/${id}/cliente-atualizado`)
+
+export interface NovoReagendamento {
+  data: string
+  hora: string | null
+  motivo: string
+}
+/** Prazo: muda a data de trabalho (nunca passa do fatal). Audiencia/atendimento: novo dia e hora. */
+export const reagendar = (id: number, d: NovoReagendamento) =>
+  api<{ item: ItemAgenda; avisos: AvisoConflito[] }>('POST', `/api/agendamentos/${id}/reagendar`, { json: d })
+
+/** Providencia: o que deve ser feito. Quem resolve (responsavel) ou uma socia escreve; vira registro no historico. */
+export const definirProvidencia = (id: number, texto: string) =>
+  api<ItemAgenda>('PUT', `/api/agendamentos/${id}/providencia`, { json: { texto } })

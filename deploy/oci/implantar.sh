@@ -13,7 +13,7 @@ CHAVE="${CHAVE:-$HOME/.ssh/crispim_ed25519}"
 VM="${VM:?defina VM=usuario@host (ou deploy/oci/local.env)}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 CARIMBO="$(date +%Y%m%d-%H%M)"
-SSH=(ssh -i "$CHAVE" -o BatchMode=yes -o IdentitiesOnly=yes)
+SSH=(ssh -i "$CHAVE" -o BatchMode=yes -o IdentitiesOnly=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
 remoto() { "${SSH[@]}" "$VM" "$@"; }
 DC='cd ~/crispim-campos/deploy && docker compose -p crispim'
 

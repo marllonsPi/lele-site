@@ -15,6 +15,7 @@ import {
   ROTULO_TIPO_INTERNO,
   urlPdfCliente,
   urlPdfInterno,
+  urlXlsxInterno,
   type RelatorioCliente,
   type RelatorioDados,
   type TipoInterno,
@@ -174,7 +175,7 @@ onMounted(async () => {
       </label>
       <label>De <input v-model="filtros.de" type="date" /></label>
       <label>Até <input v-model="filtros.ate" type="date" /></label>
-      <label v-if="tipo === 'AGENDA_USUARIO' || ehSocia">
+      <label v-if="tipo === 'AGENDA_USUARIO' || tipo === 'AGENDA_SEMANA' || ehSocia">
         Pessoa
         <select v-model="filtros.usuarioId">
           <option :value="null">Todas / eu</option>
@@ -191,6 +192,7 @@ onMounted(async () => {
       <div class="grupo-botoes">
         <button type="button" class="botao-primario" @click="ver">Ver</button>
         <a class="botao-secundario como-botao" :href="urlPdfInterno(tipo, filtrosApi())" target="_blank" rel="noopener">Abrir PDF</a>
+        <a class="botao-secundario como-botao" :href="urlXlsxInterno(tipo, filtrosApi())" download>Baixar Excel</a>
         <button type="button" class="botao-secundario" @click="enviarSocias">Enviar às sócias</button>
       </div>
     </div>

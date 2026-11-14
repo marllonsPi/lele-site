@@ -27,6 +27,7 @@ export function item(parcial: Partial<ItemAgenda> = {}): ItemAgenda {
     statusVisual: 'NENHUM',
     alertaAudiencia: false,
     aguardandoConferenciaPrazo: false,
+    providencia: null,
     ...parcial,
   }
 }

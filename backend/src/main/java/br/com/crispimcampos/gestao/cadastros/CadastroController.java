@@ -123,6 +123,11 @@ class CadastroController {
 		servico.desativarProcesso(u.id(), id);
 	}
 
+	@PostMapping("/api/processos/{id}/cliente-atualizado")
+	ProcessoDto clienteAtualizado(@AuthenticationPrincipal UsuarioLogado u, @PathVariable Long id) {
+		return servico.marcarClienteAtualizado(u, id, java.time.Instant.now());
+	}
+
 	@PostMapping("/api/processos/{id}/partes")
 	@ResponseStatus(HttpStatus.CREATED)
 	@PreAuthorize("hasRole('SOCIA')")

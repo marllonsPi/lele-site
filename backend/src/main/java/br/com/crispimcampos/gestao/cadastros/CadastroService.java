@@ -283,6 +283,51 @@ public class CadastroService {
 		auditoria.registrar(atorId, "PROCESSO_DESATIVADO", "processo", String.valueOf(id), null);
 	}
 
+	private static boolean podeConcluir(UsuarioLogado u, Processo p) {
+		return u.perfil() == Perfil.SOCIA || (u.perfil() == Perfil.ADVOGADO && u.id().equals(p.getAdvogadoId()));
+	}
+
+	/** Conclui o processo (sai da agenda, entra nos relatorios). Socia ou o advogado titular; a checagem de pendencias e da agenda. */
+	@Transactional
+	public ProcessoDto concluirProcesso(UsuarioLogado usuario, Long id, java.time.Instant quando) {
+		Processo p = obterProcessoVisivel(usuario, id);
+		if (!podeConcluir(usuario, p)) {
+			throw new org.springframework.security.access.AccessDeniedException("Somente socia ou o advogado titular conclui o processo");
+		}
+		if (p.getConcluidoEm() != null) {
+			throw conflito("O processo ja esta concluido");
+		}
+		p.concluir(usuario.id(), quando);
+		auditoria.registrar(usuario.id(), "PROCESSO_CONCLUIDO", "processo", String.valueOf(id), null);
+		return paraDto(p);
+	}
+
+	@Transactional
+	public ProcessoDto reabrirProcesso(UsuarioLogado usuario, Long id) {
+		Processo p = obterProcessoVisivel(usuario, id);
+		if (usuario.perfil() != Perfil.SOCIA) {
+			throw new org.springframework.security.access.AccessDeniedException("Somente socia reabre processo concluido");
+		}
+		if (p.getConcluidoEm() == null) {
+			throw conflito("O processo nao esta concluido");
+		}
+		p.reabrir();
+		auditoria.registrar(usuario.id(), "PROCESSO_REABERTO", "processo", String.valueOf(id), null);
+		return paraDto(p);
+	}
+
+	/** Registra que o cliente ja foi avisado das movimentacoes ate agora (some o lembrete de atualizar o cliente). */
+	@Transactional
+	public ProcessoDto marcarClienteAtualizado(UsuarioLogado usuario, Long id, java.time.Instant quando) {
+		Processo p = obterProcessoVisivel(usuario, id);
+		if (usuario.perfil() == Perfil.ESTAGIARIO) {
+			throw new org.springframework.security.access.AccessDeniedException("Estagiario nao registra atualizacao ao cliente");
+		}
+		p.clienteAtualizado(usuario.id(), quando);
+		auditoria.registrar(usuario.id(), "CLIENTE_ATUALIZADO", "processo", String.valueOf(id), null);
+		return paraDto(p);
+	}
+
 	@Transactional
 	public ProcessoDto adicionarParte(Long atorId, Long processoId, String nome, PapelParte papel) {
 		Processo p = obterProcesso(processoId);

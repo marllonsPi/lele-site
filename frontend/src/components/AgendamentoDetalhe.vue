@@ -16,6 +16,7 @@ import { useUsuarios } from '../composables/useUsuarios'
 import { formatarDataHora, formatarTamanho } from '../utils/datas'
 
 const props = defineProps<{ id: number }>()
+const emit = defineEmits<{ (e: 'mudou'): void }>()
 const { nome } = useUsuarios()
 
 const observacoes = ref<Observacao[]>([])
@@ -51,6 +52,7 @@ async function adicionarObservacao() {
     await registrarObservacao(props.id, texto.value.trim())
     texto.value = ''
     observacoes.value = await carregarObservacoes(props.id)
+    emit('mudou')
   } catch (e) {
     erro.value = mensagem(e)
   } finally {
@@ -69,6 +71,7 @@ async function enviarArquivo(ev: Event) {
   try {
     await anexarArquivo(props.id, arquivo)
     anexos.value = await carregarAnexos(props.id)
+    emit('mudou')
   } catch (e) {
     erro.value = mensagem(e)
   } finally {

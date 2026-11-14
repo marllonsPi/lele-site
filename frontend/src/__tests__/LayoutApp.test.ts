@@ -34,8 +34,10 @@ describe('layout', () => {
   })
 
   it('botao de tema alterna e grava o atributo', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ id: 1, nome: 'A', email: 'a@b.test', perfil: 'SOCIA' }), { status: 200 }),
+    fetchMock.mockImplementation(async (url: string) =>
+      url === '/api/me'
+        ? new Response(JSON.stringify({ id: 1, nome: 'A', email: 'a@b.test', perfil: 'SOCIA' }), { status: 200 })
+        : new Response('[]', { status: 200 }),
     )
     const r = criarRoteador(createMemoryHistory())
     await r.push('/')

@@ -99,6 +99,18 @@ class RelatorioController {
 		return pdf(internos.pdf(u, tipo, de, ate, usuarioId, clienteId), "relatorio-" + tipo.name().toLowerCase() + ".pdf");
 	}
 
+	@GetMapping("/api/relatorios/internos/{tipo}/xlsx")
+	ResponseEntity<byte[]> internoXlsx(@AuthenticationPrincipal UsuarioLogado u, @PathVariable RelatoriosInternosService.Tipo tipo,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+			@RequestParam(required = false) Long usuarioId, @RequestParam(required = false) Long clienteId) {
+		return ResponseEntity.ok()
+				.contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+				.header(HttpHeaders.CONTENT_DISPOSITION,
+						ContentDisposition.attachment().filename("relatorio-" + tipo.name().toLowerCase() + ".xlsx").build().toString())
+				.body(internos.xlsx(u, tipo, de, ate, usuarioId, clienteId));
+	}
+
 	@PostMapping("/api/relatorios/internos/{tipo}/enviar")
 	Map<String, Integer> enviarAsSocias(@AuthenticationPrincipal UsuarioLogado u, @PathVariable RelatoriosInternosService.Tipo tipo,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,

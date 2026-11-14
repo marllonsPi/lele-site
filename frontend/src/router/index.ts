@@ -37,7 +37,7 @@ export function criarRoteador(historico: RouterHistory = createWebHistory(import
         component: LayoutApp,
         children: [
           { path: '', name: 'inicio', component: InicioView, meta: { titulo: 'Início' } },
-          { path: 'agenda', name: 'agenda', component: AgendaView, meta: { titulo: 'Agenda' } },
+          { path: 'agenda/:id?', name: 'agenda', component: AgendaView, meta: { titulo: 'Agenda' } },
           { path: 'prazos', name: 'prazos', component: PrazosView, meta: { titulo: 'Prazos' } },
           { path: 'conferencia', name: 'conferencia', component: ConferenciaView, meta: { titulo: 'Conferência' } },
           { path: 'clientes', name: 'clientes', component: ClientesView, meta: { titulo: 'Clientes' } },

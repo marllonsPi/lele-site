@@ -9,10 +9,16 @@ export interface Sugestao {
 }
 
 const REGRAS: { tipo: TipoAgendamento; padrao: RegExp; rotulo: string; diasPadrao?: number }[] = [
+  { tipo: 'CSE', padrao: /cumprimento de senten[çc]a|iniciar o cumprimento|execu[çc][ãa]o de senten[çc]a/i, rotulo: 'Cumprimento de sentença', diasPadrao: 15 },
+  { tipo: 'RZF', padrao: /raz[õo]es finais|alega[çc][õo]es finais|memoriais/i, rotulo: 'Razões finais', diasPadrao: 15 },
+  { tipo: 'MPR', padrao: /especificar (as )?provas|manifest\w+ (sobre|acerca d)\w* (as )?provas|produ[çc][ãa]o de provas/i, rotulo: 'Manifestação de prova', diasPadrao: 5 },
+  { tipo: 'REP', padrao: /r[ée]plica|impugna[çc][ãa]o [àa] contesta[çc][ãa]o/i, rotulo: 'Réplica', diasPadrao: 15 },
+  { tipo: 'EMI', padrao: /emendar|emenda (da|à) inicial|aditar/i, rotulo: 'Emenda à inicial', diasPadrao: 15 },
+  { tipo: 'ACJ', padrao: /acordo judicial|homologa[çc][ãa]o (de|do) acordo|proposta de acordo|audi[êe]ncia de concilia[çc][ãa]o/i, rotulo: 'Acordo judicial', diasPadrao: 5 },
   { tipo: 'CON', padrao: /contest(ar|a[çc][ãa]o)|cita[çc][ãa]o/i, rotulo: 'Contestação', diasPadrao: 15 },
   { tipo: 'REC', padrao: /recurso|apela[çc][ãa]o|agravo|embargos|contrarraz/i, rotulo: 'Recurso', diasPadrao: 15 },
-  { tipo: 'INI', padrao: /emendar|emenda (da|à) inicial|aditar/i, rotulo: 'Emenda à inicial', diasPadrao: 15 },
-  { tipo: 'MAN', padrao: /manifest(ar|e-se|e se|a[çc][ãa]o)|intim(e|a)-?se|intimad|r[ée]plica|especificar provas|cumprir/i, rotulo: 'Manifestação', diasPadrao: 5 },
+  { tipo: 'DSP', padrao: /\bdespacho\b|cumpra-se|cumpra a determina[çc][ãa]o/i, rotulo: 'Despacho', diasPadrao: 5 },
+  { tipo: 'MAN', padrao: /manifest(ar|e-se|e se|a[çc][ãa]o)|intim(e|a)-?se|intimad|cumprir/i, rotulo: 'Manifestação (comum)', diasPadrao: 5 },
 ]
 
 /** Soma dias uteis (sab/dom fora; feriados nao conhecidos — a conferencia do prazo cobre). */

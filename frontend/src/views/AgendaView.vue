@@ -1,240 +1,433 @@
 <script setup lang="ts">
-import { az, azRotulos } from '../utils/ordenacao'
-import Modal from '../components/Modal.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
-  carregarAgenda,
-  carregarClientes,
-  carregarProcessos,
+  anotarNoProcesso,
+  carregarLinhaDoTempo,
+  concluirProcesso,
+  definirProvidencia,
   finalizar,
-  marcarCompromisso,
+  marcarClienteAtualizado,
+  reabrirProcesso,
+  reagendar,
   ROTULO_MODALIDADE,
-  type AvisoConflito,
-  type ClienteResumo,
+  ROTULO_STATUS,
+  ROTULO_TIPO,
   type ItemAgenda,
-  type Modalidade,
-  type ProcessoResumo,
+  type LinhaDoTempoApi,
 } from '../api/agenda'
 import { ApiError } from '../api/http'
-import CartaoAgenda from '../components/CartaoAgenda.vue'
+import AgendamentoDetalhe from '../components/AgendamentoDetalhe.vue'
+import BolinhaTipo from '../components/BolinhaTipo.vue'
 import FormMotivo from '../components/FormMotivo.vue'
+import LinhaDoTempo from '../components/LinhaDoTempo.vue'
+import QuadroSugestao from '../components/QuadroSugestao.vue'
+import { ROTULO_AREA } from '../api/cadastros'
+import { useAgendaLateral } from '../composables/useAgendaLateral'
 import { useSessao } from '../composables/useSessao'
 import { useUsuarios } from '../composables/useUsuarios'
-import { hojeIso } from '../utils/datas'
+import { iniciais, movimentacaoPendente, montarMarcos, rotuloRelativo } from '../utils/agendaLinha'
+import { formatarData, formatarHora, hojeIso } from '../utils/datas'
 
+/** Detalhe de um item da agenda (aberto pela barra lateral): tudo sobre o processo, anotacoes e linha do tempo. */
+const rota = useRoute()
+const roteador = useRouter()
 const { eu, temPerfil } = useSessao()
-const { usuarios, carregar: carregarUsuarios } = useUsuarios()
+const { carregar: carregarUsuarios, nome } = useUsuarios()
+const { itens, processoPorId, publicacoes, grupos, versao, carregar, mudou, abrirAgendar } = useAgendaLateral()
 
-const itens = ref<ItemAgenda[]>([])
-const alvo = ref<number | null>(null)
-const carregando = ref(true)
+const hoje = hojeIso()
+const id = computed(() => (rota.params.id ? Number(rota.params.id) : null))
+const linha = ref<LinhaDoTempoApi | null>(null)
+const carregando = ref(false)
 const erro = ref('')
 const aviso = ref('')
-const finalizando = ref<number | null>(null)
+const finalizando = ref(false)
+const providencia = ref('')
+const salvandoProvidencia = ref(false)
+const reagendando = ref(false)
+const novaData = ref('')
+const novaHora = ref('10:00')
+const motivoReag = ref('')
+const nota = ref('')
+const salvandoNota = ref(false)
 
-const processos = ref<ProcessoResumo[]>([])
-const clientes = ref<ClienteResumo[]>([])
-const novo = ref(false)
-const form = ref(formVazio())
-const avisosConflito = ref<AvisoConflito[]>([])
-
-function formVazio() {
-  return {
-    tipo: 'AUD' as 'AUD' | 'ATD',
-    processoId: '' as number | '',
-    clienteId: '' as number | '',
-    descricao: '',
-    responsavelId: eu.value?.id ?? 0,
-    urgente: false,
-    data: hojeIso(1),
-    hora: '10:00',
-    duracaoMin: 60,
-    modalidade: 'PRESENCIAL' as Modalidade,
-    localOuLink: '',
-  }
-}
-
-const responsaveis = computed(() => usuarios.value.filter((u) => u.ativo))
-const podeEscolherUsuario = computed(() => temPerfil('SOCIA'))
+const selecionado = computed<ItemAgenda | null>(
+  () => linha.value?.itens.find((i) => i.id === id.value) ?? itens.value.find((i) => i.id === id.value) ?? null,
+)
+const processoSel = computed(() => (selecionado.value?.processoId != null ? processoPorId.value.get(selecionado.value.processoId) : undefined))
+const marcos = computed(() =>
+  linha.value
+    ? montarMarcos(
+        linha.value.itens,
+        publicacoes.value.filter((p) => p.processoId != null && p.processoId === linha.value!.processoId),
+        linha.value.eventos,
+        hoje,
+      )
+    : [],
+)
+const classeDoProcesso = computed(() => {
+  const p = processoSel.value
+  return [p?.classe, p?.area ? (ROTULO_AREA as Record<string, string>)[p.area] ?? p.area : ''].filter(Boolean).join(' · ')
+})
+watch(
+  () => selecionado.value?.providencia ?? '',
+  (v) => {
+    providencia.value = v
+  },
+  { immediate: true },
+)
+const concluido = computed(() => !!processoSel.value?.concluidoEm)
+const podeConcluir = computed(
+  () => !!processoSel.value && (temPerfil('SOCIA') || (temPerfil('ADVOGADO') && processoSel.value.advogadoId === eu.value?.id)),
+)
+const podeAtualizarCliente = computed(() => !temPerfil('ESTAGIARIO'))
+/** Data da movimentacao ainda nao comunicada ao cliente (publicacao mais nova que o ultimo "cliente atualizado"). */
+const movimentacao = computed(() =>
+  processoSel.value && !concluido.value
+    ? movimentacaoPendente(publicacoes.value, processoSel.value.id, processoSel.value.clienteAtualizadoEm)
+    : null,
+)
+const podeHonorarios = computed(
+  () => temPerfil('SOCIA') || (temPerfil('ADVOGADO') && eu.value?.id === selecionado.value?.responsavelId),
+)
+const podeReagendar = computed(() => !temPerfil('ESTAGIARIO') && (selecionado.value?.status === 'PENDENTE' || selecionado.value?.status === 'DEVOLVIDO' || selecionado.value?.status === 'AGUARDANDO_CONFERENCIA_PRAZO'))
+const podeFinalizar = computed(() => selecionado.value?.status === 'PENDENTE' || selecionado.value?.status === 'DEVOLVIDO')
 
 function mensagem(e: unknown): string {
   return e instanceof ApiError && e.detalhe ? e.detalhe : 'Não foi possível concluir a operação.'
 }
 
-async function recarregar() {
+function quando(i: ItemAgenda): string {
+  return [formatarData(i.data), i.hora ? formatarHora(i.hora) : ''].filter(Boolean).join(' ')
+}
+
+async function recarregarLinha() {
+  if (id.value == null) {
+    return
+  }
+  try {
+    linha.value = await carregarLinhaDoTempo(id.value)
+  } catch (e) {
+    linha.value = null
+    erro.value = mensagem(e)
+  }
+}
+
+async function abrir() {
+  linha.value = null
+  erro.value = ''
+  aviso.value = ''
+  finalizando.value = false
+  reagendando.value = false
+  nota.value = ''
+  if (id.value == null) {
+    return
+  }
+  carregando.value = true
+  await recarregarLinha()
+  carregando.value = false
+}
+
+async function concluir(resumo?: string) {
+  if (!selecionado.value) {
+    return
+  }
   erro.value = ''
   try {
-    itens.value = await carregarAgenda(alvo.value ?? undefined)
+    await finalizar(selecionado.value.id, resumo)
+    finalizando.value = false
+    aviso.value = 'Item finalizado e enviado para conferência.'
+    await carregar()
+    await recarregarLinha()
+  } catch (e) {
+    erro.value = mensagem(e)
+  }
+}
+
+function aoFinalizar() {
+  if (selecionado.value?.tipo === 'ATD') {
+    finalizando.value = !finalizando.value
+  } else {
+    void concluir()
+  }
+}
+
+async function concluirDoProcesso() {
+  const p = processoSel.value
+  if (!p || !window.confirm(`Concluir o processo ${p.numeroFormatado}? Ele sai da agenda e passa a constar como concluído nos relatórios.`)) {
+    return
+  }
+  erro.value = ''
+  try {
+    await concluirProcesso(p.id)
+    aviso.value = 'Processo concluído: saiu da agenda e consta nos relatórios.'
+    await carregar()
+    mudou()
+    await roteador.push({ name: 'agenda' })
+  } catch (e) {
+    erro.value = mensagem(e)
+  }
+}
+
+async function reabrirDoProcesso() {
+  const p = processoSel.value
+  if (!p) {
+    return
+  }
+  erro.value = ''
+  try {
+    await reabrirProcesso(p.id)
+    aviso.value = 'Processo reaberto.'
+    await carregar()
+    mudou()
+  } catch (e) {
+    erro.value = mensagem(e)
+  }
+}
+
+async function clienteAtualizado() {
+  const p = processoSel.value
+  if (!p) {
+    return
+  }
+  erro.value = ''
+  try {
+    await marcarClienteAtualizado(p.id)
+    aviso.value = 'Registrado: cliente atualizado.'
+    await carregar()
+    mudou()
+  } catch (e) {
+    erro.value = mensagem(e)
+  }
+}
+
+const podeDefinirProvidencia = computed(
+  () => !!selecionado.value && (temPerfil('SOCIA') || eu.value?.id === selecionado.value.responsavelId),
+)
+
+async function salvarProvidencia() {
+  const i = selecionado.value
+  if (!i) {
+    return
+  }
+  erro.value = ''
+  salvandoProvidencia.value = true
+  try {
+    await definirProvidencia(i.id, providencia.value)
+    aviso.value = 'Providência registrada.'
+    await carregar()
+    await recarregarLinha()
+    mudou()
   } catch (e) {
     erro.value = mensagem(e)
   } finally {
-    carregando.value = false
+    salvandoProvidencia.value = false
   }
 }
 
-async function concluir(item: ItemAgenda, resumo?: string) {
+function alternarReagendamento() {
+  reagendando.value = !reagendando.value
+  const i = selecionado.value
+  if (reagendando.value && i) {
+    novaData.value = i.data
+    novaHora.value = i.hora ? i.hora.substring(0, 5) : '10:00'
+    motivoReag.value = ''
+  }
+}
+
+async function confirmarReagendamento() {
+  const i = selecionado.value
+  if (!i) {
+    return
+  }
   erro.value = ''
   aviso.value = ''
   try {
-    await finalizar(item.id, resumo)
-    finalizando.value = null
-    aviso.value = 'Item finalizado e enviado para conferência.'
-    await recarregar()
+    const r = await reagendar(i.id, { data: novaData.value, hora: i.hora ? novaHora.value : null, motivo: motivoReag.value.trim() })
+    reagendando.value = false
+    aviso.value = r.avisos.length
+      ? 'Reagendado, mas há conflito de horário com outro compromisso.'
+      : 'Reagendado. O motivo ficou registrado nas observações.'
+    await carregar()
+    await recarregarLinha()
+    mudou()
   } catch (e) {
     erro.value = mensagem(e)
   }
 }
 
-function aoFinalizar(item: ItemAgenda) {
-  if (item.tipo === 'ATD') {
-    finalizando.value = finalizando.value === item.id ? null : item.id
-  } else {
-    void concluir(item)
+async function registrarNota() {
+  if (!selecionado.value || !nota.value.trim()) {
+    return
   }
-}
-
-async function abrirNovo() {
-  novo.value = true
-  if (novo.value && processos.value.length === 0) {
-    try {
-      ;[processos.value, clientes.value] = await Promise.all([carregarProcessos(), carregarClientes()])
-    } catch (e) {
-      erro.value = mensagem(e)
-    }
-  }
-}
-
-async function marcar() {
   erro.value = ''
-  aviso.value = ''
-  avisosConflito.value = []
-  const f = form.value
+  salvandoNota.value = true
   try {
-    const r = await marcarCompromisso({
-      tipo: f.tipo,
-      processoId: f.processoId === '' ? null : f.processoId,
-      clienteId: f.tipo === 'ATD' && f.clienteId !== '' ? f.clienteId : null,
-      descricao: f.descricao,
-      responsavelId: f.responsavelId,
-      urgente: f.urgente,
-      inicio: `${f.data}T${f.hora}:00`,
-      duracaoMin: f.duracaoMin || null,
-      modalidade: f.modalidade,
-      localOuLink: f.localOuLink,
-    })
-    avisosConflito.value = r.avisos ?? []
-    aviso.value = 'Compromisso marcado.'
-    form.value = formVazio()
-    novo.value = false
-    await recarregar()
+    linha.value = await anotarNoProcesso(selecionado.value.id, nota.value.trim())
+    nota.value = ''
   } catch (e) {
     erro.value = mensagem(e)
+  } finally {
+    salvandoNota.value = false
   }
 }
 
+watch(id, abrir)
+watch(versao, () => {
+  if (id.value != null) {
+    void recarregarLinha()
+  }
+})
 onMounted(async () => {
   await carregarUsuarios()
-  await recarregar()
+  await abrir()
 })
 </script>
 
 <template>
   <section>
     <h1>Agenda</h1>
-    <div class="barra-ferramentas">
-      <label v-if="podeEscolherUsuario">
-        Ver agenda de
-        <select v-model="alvo" @change="recarregar">
-          <option :value="null">Minha agenda</option>
-          <option v-for="u in az(responsaveis, (x) => x.nome)" :key="u.id" :value="u.id">{{ u.nome }}</option>
-        </select>
-      </label>
-      <button type="button" class="botao-primario" @click="abrirNovo">
-        Marcar audiência ou atendimento
-      </button>
+    <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
+    <p v-if="aviso" class="ok" role="status">{{ aviso }}</p>
+
+    <div v-if="id == null" class="agenda-resumo">
+      <p>Escolha um compromisso ou prazo na barra de agenda, ao lado do menu, para ver tudo sobre o processo.</p>
+      <ul class="lista-simples">
+        <li><b>{{ grupos.vencidos.length }}</b> vencido(s)</li>
+        <li><b>{{ grupos.hoje.length }}</b> para hoje</li>
+        <li><b>{{ grupos.proximos.length }}</b> nos próximos 7 dias</li>
+      </ul>
+      <button type="button" class="botao-primario" @click="abrirAgendar()">+ Agendar</button>
     </div>
 
-    <Modal :aberto="novo" titulo="Marcar audiência ou atendimento" form-id="f-marcar-621" salvar-rotulo="Marcar" :erro="erro" @fechar="novo = false">
-      <form id="f-marcar-621" class="formulario" @submit.prevent="marcar">
-        <label>
-          Tipo
-          <select v-model="form.tipo">
-            <option value="AUD">Audiência</option>
-            <option value="ATD">Atendimento de cliente</option>
-          </select>
-        </label>
-        <label>
-          Processo {{ form.tipo === 'ATD' ? '(opcional)' : '' }}
-          <select v-model="form.processoId" :required="form.tipo === 'AUD'">
-            <option value="">Selecione</option>
-            <option v-for="p in az(processos, (x) => x.clienteNome + ' ' + x.numeroFormatado)" :key="p.id" :value="p.id">{{ p.numeroFormatado }} · {{ p.clienteNome }}</option>
-          </select>
-        </label>
-        <label v-if="form.tipo === 'ATD'">
-          Cliente {{ form.processoId === '' ? '' : '(opcional)' }}
-          <select v-model="form.clienteId" :required="form.processoId === ''">
-            <option value="">Selecione</option>
-            <option v-for="c in az(clientes, (x) => x.nome)" :key="c.id" :value="c.id">{{ c.nome }}</option>
-          </select>
-        </label>
-        <label>
-          {{ form.tipo === 'ATD' ? 'Advogado que atenderá' : 'Responsável' }}
-          <select v-model="form.responsavelId" :disabled="!podeEscolherUsuario">
-            <option v-if="!podeEscolherUsuario && eu" :value="eu.id">{{ eu.nome }}</option>
-            <option v-for="u in az(podeEscolherUsuario ? responsaveis : [], (x) => x.nome)" :key="u.id" :value="u.id">{{ u.nome }}</option>
-          </select>
-        </label>
-        <label>Data <input v-model="form.data" type="date" required /></label>
-        <label>Hora <input v-model="form.hora" type="time" required /></label>
-        <label>Duração (min) <input v-model.number="form.duracaoMin" type="number" min="5" step="5" required /></label>
-        <label>
-          Modalidade
-          <select v-model="form.modalidade">
-            <option v-for="[valor, rotulo] in azRotulos(ROTULO_MODALIDADE)" :key="valor" :value="valor">{{ rotulo }}</option>
-          </select>
-        </label>
-        <label>Local ou link <input v-model="form.localOuLink" maxlength="300" /></label>
-        <label>Descrição <input v-model="form.descricao" maxlength="300" /></label>
-        <label class="marcar"><input v-model="form.urgente" type="checkbox" /> Urgente</label>
-      </form>
-    </Modal>
+    <p v-else-if="carregando" class="suave">Carregando...</p>
+    <p v-else-if="!selecionado" class="suave">
+      Item não encontrado ou fora da sua visão.
+      <button type="button" class="botao-secundario" @click="roteador.push({ name: 'agenda' })">Voltar</button>
+    </p>
 
-    <p v-if="aviso" class="ok" role="status">{{ aviso }}</p>
-    <ul v-if="avisosConflito.length" class="alerta" role="status">
-      <li v-for="(a, i) in avisosConflito" :key="i">
-        <span aria-hidden="true">⚠</span>
-        {{
-          a.tipo === 'MESMO_ADVOGADO'
-            ? 'Conflito: o mesmo advogado já tem ' + a.comTipo + ' nesse horário.'
-            : 'Conflito: há outra audiência do escritório nesse horário.'
-        }}
-      </li>
-    </ul>
-    <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
-    <p v-if="carregando">Carregando...</p>
-    <p v-else-if="itens.length === 0" class="suave">Nada na agenda.</p>
-
-    <CartaoAgenda v-for="item in itens" :key="item.id" :item="item">
-      <template #acoes="{ item: i }">
-        <button
-          v-if="i.status === 'PENDENTE' || i.status === 'DEVOLVIDO'"
-          type="button"
-          class="botao-primario"
-          @click="aoFinalizar(i)"
-        >
-          Finalizar
-        </button>
-      </template>
-      <template #extra="{ item: i }">
+    <div v-else class="agenda-detalhe">
+      <section class="ficha" aria-label="Agendamento">
+        <header class="cartao-topo">
+          <BolinhaTipo :tipo="selecionado.tipo" />
+          <h2>{{ ROTULO_TIPO[selecionado.tipo] }}</h2>
+          <span v-if="selecionado.urgente" class="urgente"><span aria-hidden="true">⚠</span> URGENTE</span>
+          <span class="cartao-quando">{{ rotuloRelativo(selecionado.data, hoje) }}</span>
+        </header>
+        <p v-if="selecionado.descricao" class="texto-livre">{{ selecionado.descricao }}</p>
+        <dl class="dados-processo">
+          <div><dt>Cliente</dt><dd>{{ processoSel?.clienteNome ?? '—' }}</dd></div>
+          <div><dt>Classe</dt><dd>{{ classeDoProcesso || '—' }}</dd></div>
+          <template v-if="selecionado.prazoFatal">
+            <div><dt>Prazo fatal</dt><dd>{{ formatarData(selecionado.prazoFatal) }}</dd></div>
+            <div><dt>Prazo do escritório</dt><dd>{{ formatarData(selecionado.prazoInterno) }}</dd></div>
+          </template>
+          <template v-else>
+            <div><dt>Data e hora</dt><dd>{{ quando(selecionado) }}</dd></div>
+            <div v-if="selecionado.modalidade"><dt>Modalidade</dt><dd>{{ ROTULO_MODALIDADE[selecionado.modalidade] }}<template v-if="selecionado.localOuLink"> · {{ selecionado.localOuLink }}</template></dd></div>
+          </template>
+          <div><dt>Agendamento</dt><dd>{{ selecionado.tipo }}</dd></div>
+          <div><dt>Situação</dt><dd>{{ ROTULO_STATUS[selecionado.status] }}</dd></div>
+          <div><dt>Responsável</dt><dd :title="nome(selecionado.responsavelId)">{{ iniciais(nome(selecionado.responsavelId)) }} · {{ nome(selecionado.responsavelId) }}</dd></div>
+        </dl>
+        <div class="providencia">
+          <label v-if="podeDefinirProvidencia">
+            Providência: o que deve ser feito
+            <textarea v-model="providencia" rows="3" maxlength="2000" placeholder="Quem vai resolver descreve aqui o que precisa ser feito."></textarea>
+          </label>
+          <p v-else><b>Providência:</b> {{ selecionado.providencia || 'ainda não definida pelo responsável.' }}</p>
+          <button v-if="podeDefinirProvidencia" type="button" class="botao-secundario" :disabled="salvandoProvidencia || providencia.trim() === (selecionado.providencia ?? '')" @click="salvarProvidencia">
+            Salvar providência
+          </button>
+        </div>
+        <p v-if="selecionado.alertaAudiencia" class="alerta"><span aria-hidden="true">🔔</span> Audiência em até 10 dias</p>
+        <div class="ficha-rodape">
+          <label v-if="podeFinalizar" class="marcar">
+            <input type="checkbox" :checked="false" @change="aoFinalizar" /> Concluído
+          </label>
+          <label v-if="podeReagendar" class="marcar">
+            <input type="checkbox" :checked="reagendando" @change="alternarReagendamento" /> Reagendamento
+          </label>
+          <button v-if="selecionado.processoId" type="button" class="botao-secundario" @click="abrirAgendar(selecionado.processoId)">
+            Agendar neste processo
+          </button>
+        </div>
+        <form v-if="reagendando" class="linha-form reagendar" @submit.prevent="confirmarReagendamento">
+          <label>
+            {{ selecionado.hora ? 'Novo dia' : 'Nova data de trabalho (até ' + formatarData(selecionado.prazoFatal) + ')' }}
+            <input v-model="novaData" type="date" required :max="selecionado.prazoFatal ?? undefined" />
+          </label>
+          <label v-if="selecionado.hora">Nova hora <input v-model="novaHora" type="time" required /></label>
+          <label>Motivo <input v-model="motivoReag" maxlength="500" required /></label>
+          <button type="submit" class="botao-primario">Reagendar</button>
+        </form>
         <FormMotivo
-          v-if="finalizando === i.id"
+          v-if="finalizando"
           rotulo="Resumo do atendimento"
-          botao="Finalizar atendimento"
+          botao="Concluir atendimento"
           :obrigatorio="false"
-          @enviar="(t) => concluir(i, t)"
-          @cancelar="finalizando = null"
+          @enviar="(t) => concluir(t)"
+          @cancelar="finalizando = false"
         />
-      </template>
-    </CartaoAgenda>
+      </section>
+
+      <section aria-label="Linha do tempo">
+        <h3>Linha do tempo <span class="suave">(o que já foi feito)</span></h3>
+        <LinhaDoTempo :marcos="marcos" :hoje="hoje" :destaque="selecionado.id" />
+      </section>
+
+      <section aria-label="Observações do agendamento">
+        <AgendamentoDetalhe :id="selecionado.id" :key="selecionado.id" @mudou="mudou" />
+        <QuadroSugestao v-if="selecionado.tipo === 'ATD' && podeHonorarios" :agendamento-id="selecionado.id" :pode-assinar="temPerfil('SOCIA')" />
+      </section>
+
+      <section v-if="movimentacao && podeAtualizarCliente" class="aviso-cliente" aria-label="Atualizar cliente">
+        <p>
+          <b>📣 Atualizar o cliente.</b> Houve movimentação em {{ formatarData(movimentacao) }} e o cliente ainda não foi avisado.
+        </p>
+        <div class="cartao-acoes">
+          <router-link class="botao-secundario como-botao" to="/relatorios">Gerar relatório ao cliente</router-link>
+          <button type="button" class="botao-primario" @click="clienteAtualizado">Marcar cliente atualizado</button>
+        </div>
+      </section>
+
+      <section v-if="processoSel" aria-label="Dados do processo">
+        <h3>Processo <span v-if="concluido" class="selo">Concluído em {{ formatarData(processoSel.concluidoEm) }}</span></h3>
+        <dl class="dados-processo">
+          <div><dt>Número</dt><dd>{{ processoSel.numeroFormatado }}</dd></div>
+          <div><dt>Cliente</dt><dd>{{ processoSel.clienteNome }}</dd></div>
+          <div><dt>Tribunal</dt><dd>{{ processoSel.tribunal }}</dd></div>
+          <div v-if="processoSel.varaComarca"><dt>Vara / comarca</dt><dd>{{ processoSel.varaComarca }}</dd></div>
+          <div v-if="processoSel.classe"><dt>Classe</dt><dd>{{ processoSel.classe }}</dd></div>
+          <div v-if="processoSel.situacao"><dt>Situação</dt><dd>{{ processoSel.situacao }}</dd></div>
+          <div><dt>Advogado titular</dt><dd>{{ nome(processoSel.advogadoId) }}</dd></div>
+        </dl>
+        <div class="cartao-acoes">
+          <button v-if="!concluido && podeConcluir" type="button" class="botao-secundario" @click="concluirDoProcesso">Concluir processo</button>
+          <button v-if="concluido && temPerfil('SOCIA')" type="button" class="botao-secundario" @click="reabrirDoProcesso">Reabrir processo</button>
+          <button v-if="processoSel.clienteAtualizadoEm && !movimentacao" type="button" class="botao-secundario" @click="clienteAtualizado">
+            Cliente atualizado em {{ formatarData(processoSel.clienteAtualizadoEm) }} · registrar de novo
+          </button>
+        </div>
+        <p v-if="processoSel.partes?.length" class="suave">
+          Partes: {{ processoSel.partes.map((p) => p.nome + ' (' + p.papel.toLowerCase() + ')').join(' · ') }}
+        </p>
+      </section>
+
+      <section v-if="selecionado.processoId" aria-label="Anotar no processo">
+        <h3>O que já foi feito neste processo</h3>
+        <p class="suave">Anote o andamento para que outro advogado se inteire quando entrar no caso. Fica no histórico, com autor e data, e não pode ser apagado.</p>
+        <form class="linha-form form-nota" @submit.prevent="registrarNota">
+          <label>
+            Nova anotação
+            <textarea v-model="nota" rows="3" maxlength="5000" required placeholder="Ex.: protocolada a réplica; aguardando decisão sobre a prova pericial."></textarea>
+          </label>
+          <button type="submit" class="botao-primario" :disabled="salvandoNota || !nota.trim()">Registrar anotação</button>
+        </form>
+      </section>
+
+
+    </div>
   </section>
 </template>

@@ -59,6 +59,9 @@ export interface Processo {
   ativo: boolean
   area: AreaAtuacao | null
   partes: Parte[]
+  concluidoEm?: string | null
+  concluidoPor?: number | null
+  clienteAtualizadoEm?: string | null
 }
 export interface DadosProcesso {
   numero: string
