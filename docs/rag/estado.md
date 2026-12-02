@@ -7,6 +7,9 @@ Atualizado em 2026-10-21. Fato novo substitui o obsoleto no lugar; historico det
 - Implantado em 2026-10-19: Flyway ate V18, frontend com visual preto/dourado, acesso mestre, captura (06h) e alertas diarios LIGADOS (sem SMTP os alertas ficam PENDENTE; Google NAO implantado). Backup pre-deploy `~/pre-v18.sql.gz`; backups criptografados em `~/backups/crispim` (VM) e `~/backups-crispim` (maquina da usuaria); restauracao ainda NAO testada. Deploy em 1 GB: `JAVA_OPTS=-Xmx256m`, `WEB_PORT=8081`, `COOKIE_SECURE=true`, build sequencial. Atualizar a VM so quando a usuaria pedir (planos em `docs/12`).
 - A VM do Divas Nete (`Bot`, <IP_VM_DIVAS>, 1 GB) NAO recebe este sistema nem e alterada. Script de retry no Cloud Shell (`~/criar-vm.sh`) tenta uma VM Ampere A1 melhor; se criar, vira destino preferido. Volume de boot da `AppCidadao` mantido.
 
+## Agenda
+- A conclusão remove o item da lista após confirmação da API e exibe falhas no próprio cartão.
+
 ## Sistema (branch `feat/monorepo`; ver `continuar.md` para retomar)
 - Backend Java 21/Spring Boot 4.1.1, modulos Modulith: `contas`, `acesso`, `cadastros`, `calendario`, `agenda`, `painel`, `captura`, `alertas`, `atendimento`, `financeiro`, `relatorios`, `modelos`, `lgpd`, `seguranca`, `auditoria`, `google`, `sistema`, e (2026-10-21, ainda NAO implantados) `documentos`, `importacao`, `honorarios`. Flyway V1 a V24 no repo (V19/V20 captura por OAB/UF, em andamento por outra sessao; V21 area de atuacao; V22 importacao + financeiro ampliado; V23 documentos do cliente; V24 honorarios).
 - Frontend Vue 3 + TS + Vite (composables, CSS com tokens, tema claro/escuro); telas por modulo, menu por perfil. Novas: `/importacao`, `/honorarios`, painel com bloco financeiro, `Documentos` no cartao do cliente, `QuadroSugestao` no atendimento (ATD).

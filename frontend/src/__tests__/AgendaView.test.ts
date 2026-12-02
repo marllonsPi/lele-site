@@ -50,6 +50,8 @@ describe('AgendaView', () => {
     await cartoes[0]!.findAll('button').find((b) => b.text() === 'Finalizar')!.trigger('click')
     await flushPromises()
     expect(m.finalizar).toHaveBeenCalledWith(1, undefined)
+    expect(w.findAll('article')).toHaveLength(2)
+    expect(w.find('[role=status]').text()).toContain('Item finalizado')
 
     await cartoes[1]!.findAll('button').find((b) => b.text() === 'Finalizar')!.trigger('click')
     expect(m.finalizar).toHaveBeenCalledTimes(1)
@@ -57,6 +59,8 @@ describe('AgendaView', () => {
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(m.finalizar).toHaveBeenLastCalledWith(2, 'Atendimento realizado.')
+    expect(w.text()).not.toContain('Consulta')
+    expect(m.carregarAgenda).toHaveBeenCalledTimes(1)
   })
 
   it('so socia escolhe a agenda de outra pessoa', async () => {

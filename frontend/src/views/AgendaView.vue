@@ -31,6 +31,8 @@ const carregando = ref(true)
 const erro = ref('')
 const aviso = ref('')
 const finalizando = ref<number | null>(null)
+const enviandoConclusao = ref(false)
+const erroConclusao = ref<{ id: number; texto: string } | null>(null)
 
 const processos = ref<ProcessoResumo[]>([])
 const clientes = ref<ClienteResumo[]>([])
@@ -73,15 +75,20 @@ async function recarregar() {
 }
 
 async function concluir(item: ItemAgenda, resumo?: string) {
-  erro.value = ''
+  if (enviandoConclusao.value) return
+
+  enviandoConclusao.value = true
+  erroConclusao.value = null
   aviso.value = ''
   try {
     await finalizar(item.id, resumo)
+    itens.value = itens.value.filter((aberto) => aberto.id !== item.id)
     finalizando.value = null
     aviso.value = 'Item finalizado e enviado para conferência.'
-    await recarregar()
   } catch (e) {
-    erro.value = mensagem(e)
+    erroConclusao.value = { id: item.id, texto: mensagem(e) }
+  } finally {
+    enviandoConclusao.value = false
   }
 }
 
@@ -220,17 +227,20 @@ onMounted(async () => {
           v-if="i.status === 'PENDENTE' || i.status === 'DEVOLVIDO'"
           type="button"
           class="botao-primario"
+          :disabled="enviandoConclusao"
           @click="aoFinalizar(i)"
         >
           Finalizar
         </button>
       </template>
       <template #extra="{ item: i }">
+        <p v-if="erroConclusao?.id === i.id" class="erro" role="alert">{{ erroConclusao.texto }}</p>
         <FormMotivo
           v-if="finalizando === i.id"
           rotulo="Resumo do atendimento"
           botao="Finalizar atendimento"
           :obrigatorio="false"
+          :desabilitado="enviandoConclusao"
           @enviar="(t) => concluir(i, t)"
           @cancelar="finalizando = null"
         />
