@@ -7,6 +7,9 @@ Atualizado em 2026-12-03. Fato novo substitui o obsoleto no lugar; historico det
 - Producao hoje (2026-12-03): Flyway V30, ultimo deploy carimbo `20261203-1958` (secao 2026-12-03 abaixo). Historico: implantado em 2026-10-19 com Flyway ate V18, frontend com visual preto/dourado, acesso mestre, captura (06h) e alertas diarios LIGADOS (sem SMTP os alertas ficam PENDENTE; Google NAO implantado). Backup pre-deploy `~/pre-v18.sql.gz`; backups criptografados em `~/backups/crispim` (VM) e `~/backups-crispim` (maquina da usuaria); restauracao ainda NAO testada. Deploy em 1 GB: `JAVA_OPTS=-Xmx256m`, `WEB_PORT=8081`, `COOKIE_SECURE=true`, build sequencial. Atualizar a VM so quando a usuaria pedir (planos em `docs/12`).
 - A VM do Divas Nete (`Bot`, <IP_VM_DIVAS>, 1 GB) NAO recebe este sistema nem e alterada. Script de retry no Cloud Shell (`~/criar-vm.sh`) tenta uma VM Ampere A1 melhor; se criar, vira destino preferido. Volume de boot da `AppCidadao` mantido.
 
+## Agenda
+- A conclusão remove o item da lista após confirmação da API e exibe falhas no próprio cartão.
+
 ## Sistema (branch `main` do remoto `origin`; ver `continuar.md` para retomar)
 - Backend Java 21/Spring Boot 4.1.1, modulos Modulith: `contas`, `acesso`, `cadastros`, `calendario`, `agenda`, `painel`, `captura`, `alertas`, `atendimento`, `financeiro`, `relatorios`, `modelos`, `lgpd`, `seguranca`, `auditoria`, `google`, `sistema`, `documentos`, `importacao`, `honorarios` (todos implantados). Flyway V1 a V30 no repo e na VM (V21 area de atuacao; V22 importacao; V23 documentos; V24 honorarios; V25 comentarios; V26 Drive; V27 notas; V28 tipos/conclusao; V29 providencia; V30 etiquetas).
 - Frontend Vue 3 + TS + Vite (composables, CSS com tokens, tema claro/escuro); telas por modulo, menu por perfil. Novas: `/importacao`, `/honorarios`, painel com bloco financeiro, `Documentos` no cartao do cliente, `QuadroSugestao` no atendimento (ATD).
