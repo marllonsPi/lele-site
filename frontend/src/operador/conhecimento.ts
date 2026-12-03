@@ -269,13 +269,52 @@ export const VERBETES: Verbete[] = [
     gatilhos: ['erro', 'nao aparece', 'nao consigo', 'sumiu', 'nao abre', 'acesso negado', 'sem permissao', 'travou', 'problema', 'suporte'],
     resposta: 'Se um menu ou botão não aparece, o seu perfil provavelmente não tem acesso a essa função: peça a uma sócia. Se uma lista parece vazia, confira o filtro de área e a ordem. Se aparecer uma mensagem de erro, leia-a: ela diz o que falta. Persistindo, avise o suporte informando a tela e o que você tentava fazer.',
   },
+  {
+    id: 'tarefas-lista-calendario',
+    titulo: 'Tela de Tarefas: lista e calendário',
+    gatilhos: ['tarefas', 'lista de tarefas', 'calendario da agenda', 'ver o mes', 'ver a semana', 'periodo', 'filtrar tarefas', 'tarefas filtradas'],
+    resposta: 'Em Agenda abre a tela de Tarefas: escolha o período (de/até ou os atalhos), use Filtros (tipo, situação, etiqueta, só urgentes, busca) e veja quantas tarefas sobraram. "Calendário" mostra o mês ou a semana com a bolinha da cor de cada tipo; clicar no número do dia abre a semana, clicar na tarefa abre a ficha. A tela lembra se você prefere lista ou calendário.',
+    comando: 'ir:/agenda',
+  },
+  {
+    id: 'tarefa-ficha',
+    titulo: 'Ficha da tarefa',
+    gatilhos: ['ficha da tarefa', 'id da tarefa', 'publicacao de origem', 'tramitacao', 'historico da tarefa', 'documentos da tarefa'],
+    resposta: 'A ficha mostra à esquerda a tarefa (tipo, providência, prazo fatal em vermelho, situação, etiquetas), as informações do processo, a publicação de origem e a tramitação; à direita, os prazos, o aviso de atualizar o cliente, as observações e os anexos. Embaixo ficam os atalhos Documentos e Histórico. Concluído e Reagendamento continuam no rodapé da tarefa.',
+    comando: 'ir:/agenda',
+  },
+  {
+    id: 'etiquetas',
+    titulo: 'Etiquetas e marcadores',
+    gatilhos: ['etiqueta', 'etiquetas', 'marcador', 'marcadores', 'estrategico', 'sensivel', 'cliente-chave', 'prioridade alta'],
+    resposta: 'Etiquetas (Estratégico, Sensível, Cliente-chave, Prioridade alta e outras) marcam processos e tarefas e servem de filtro em Tarefas e em Processos. As sócias cadastram em Tarefas › Etiquetas e marcam os processos; a tarefa é marcada por quem vai resolvê-la ou por uma sócia. Desativar uma etiqueta não apaga: ela só sai dos combos.',
+    comando: 'ir:/agenda',
+  },
+  {
+    id: 'alteracao-em-massa',
+    titulo: 'Alteração em massa',
+    gatilhos: ['alteracao em massa', 'varias tarefas', 'trocar responsavel', 'redistribuir', 'reagendar varias', 'ferias'],
+    resposta: 'Só sócias. Em Tarefas, ligue "Alteração em massa", marque as tarefas e clique em Alterar: escolha o novo responsável e/ou a nova data e escreva o motivo, que fica nas observações de cada tarefa. É tudo ou nada: se uma não puder mudar (por exemplo, data depois do prazo fatal), nenhuma muda e o aviso diz qual. Prazos mudam só a data de trabalho; audiências e atendimentos mantêm a hora.',
+    comando: 'ir:/agenda',
+    perfis: ['SOCIA'],
+  },
+  {
+    id: 'painel-vencimentos',
+    titulo: 'Painel de vencimentos no Início',
+    gatilhos: ['tarefas atrasadas', 'vence hoje', 'vence em 1 dia', 'vencimentos', 'minhas ou equipe'],
+    resposta: 'No Início, o quadro escuro lista as tarefas atrasadas (role para o lado) e os contadores mostram o que vence hoje, em 1 dia, em 2 dias e em 3 dias ou mais. As sócias alternam entre "Minhas" e "Equipe".',
+    comando: 'ir:/',
+  },
 ]
 
 /** Dicas por tela: o que da para fazer onde a pessoa esta. */
 export const DICAS_DA_TELA: Record<string, string[]> = {
   '/': ['Veja a agenda do dia, o que está vencido e o que merece atenção primeiro.'],
   '/painel': ['Acompanhe carga de trabalho, atrasos e o financeiro; filtre por área.'],
-  '/agenda': ['Cores: vermelho vencido, amarelo hoje, verde amanhã. Clique no item para detalhes, observações e concluir.'],
+  '/agenda': [
+    'Cores: vermelho vencido, amarelo hoje, verde amanhã. Clique no item para detalhes, observações e concluir.',
+    'Alterne entre Lista e Calendário; use Filtros e o período para achar as tarefas.',
+  ],
   '/prazos': ['Lance prazos ligados a um processo; outra pessoa precisa conferir.', 'Use o seletor de ordem para ver primeiro o que vence antes.'],
   '/conferencia': ['Confirme ou devolva (com motivo) o que foi lançado ou finalizado por outra pessoa.'],
   '/publicacoes': ['Classifique ou descarte (com motivo) o que está na fila.', 'Sem processo? Use "Cadastrar processo automaticamente".', 'Intimação de audiência? Classifique como AUD.'],

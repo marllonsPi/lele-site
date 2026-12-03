@@ -6,6 +6,7 @@ import {
   carregarLinhaDoTempo,
   concluirProcesso,
   definirProvidencia,
+  etiquetarAgendamento,
   finalizar,
   marcarClienteAtualizado,
   reabrirProcesso,
@@ -22,6 +23,10 @@ import BolinhaTipo from '../components/BolinhaTipo.vue'
 import FormMotivo from '../components/FormMotivo.vue'
 import LinhaDoTempo from '../components/LinhaDoTempo.vue'
 import QuadroSugestao from '../components/QuadroSugestao.vue'
+import SeletorEtiquetas from '../components/SeletorEtiquetas.vue'
+import TarefasPainel from '../components/TarefasPainel.vue'
+import { etiquetarProcesso } from '../api/etiquetas'
+import { useEtiquetas } from '../composables/useEtiquetas'
 import { ROTULO_AREA } from '../api/cadastros'
 import { useAgendaLateral } from '../composables/useAgendaLateral'
 import { useSessao } from '../composables/useSessao'
@@ -34,7 +39,8 @@ const rota = useRoute()
 const roteador = useRouter()
 const { eu, temPerfil } = useSessao()
 const { carregar: carregarUsuarios, nome } = useUsuarios()
-const { itens, processoPorId, publicacoes, grupos, versao, carregar, mudou, abrirAgendar } = useAgendaLateral()
+const { itens, processos, processoPorId, publicacoes, versao, carregar, mudou, abrirAgendar } = useAgendaLateral()
+const { carregar: carregarEtiquetas } = useEtiquetas()
 
 const hoje = hojeIso()
 const id = computed(() => (rota.params.id ? Number(rota.params.id) : null))
@@ -43,6 +49,8 @@ const carregando = ref(false)
 const erro = ref('')
 const aviso = ref('')
 const finalizando = ref(false)
+const enviosConclusao = ref(new Set<number>())
+const enviandoConclusao = computed(() => id.value != null && enviosConclusao.value.has(id.value))
 const providencia = ref('')
 const salvandoProvidencia = ref(false)
 const reagendando = ref(false)
@@ -130,22 +138,33 @@ async function abrir() {
 }
 
 async function concluir(resumo?: string) {
-  if (!selecionado.value) {
+  const itemId = selecionado.value?.id
+  if (itemId == null || !podeFinalizar.value || enviosConclusao.value.has(itemId)) {
     return
   }
+  enviosConclusao.value.add(itemId)
   erro.value = ''
+  aviso.value = ''
   try {
-    await finalizar(selecionado.value.id, resumo)
-    finalizando.value = false
-    aviso.value = 'Item finalizado e enviado para conferência.'
-    await carregar()
-    await recarregarLinha()
+    const atualizado = await finalizar(itemId, resumo)
+    itens.value = itens.value.filter((item) => item.id !== itemId)
+    if (id.value === itemId) {
+      if (linha.value) {
+        linha.value = { ...linha.value, itens: linha.value.itens.map((item) => item.id === itemId ? atualizado : item) }
+      }
+      finalizando.value = false
+      aviso.value = 'Item finalizado e enviado para conferência.'
+    }
   } catch (e) {
-    erro.value = mensagem(e)
+    if (id.value === itemId) erro.value = mensagem(e)
+  } finally {
+    enviosConclusao.value.delete(itemId)
   }
 }
 
-function aoFinalizar() {
+function aoFinalizar(evento: Event) {
+  if (evento.target instanceof HTMLInputElement) evento.target.checked = false
+  if (enviandoConclusao.value) return
   if (selecionado.value?.tipo === 'ATD') {
     finalizando.value = !finalizando.value
   } else {
@@ -273,6 +292,53 @@ async function registrarNota() {
   }
 }
 
+/** Publicacao que originou a tarefa (classificada como este prazo ou audiencia). */
+const publicacaoOrigem = computed(() => (selecionado.value ? publicacoes.value.find((p) => p.agendamentoId === selecionado.value!.id) ?? null : null))
+
+function trocarItem(atualizado: ItemAgenda) {
+  itens.value = itens.value.map((i) => (i.id === atualizado.id ? atualizado : i))
+  if (linha.value) {
+    linha.value = { ...linha.value, itens: linha.value.itens.map((i) => (i.id === atualizado.id ? atualizado : i)) }
+  }
+}
+
+async function salvarEtiquetasTarefa(ids: number[]) {
+  const i = selecionado.value
+  if (!i) return
+  try {
+    trocarItem(await etiquetarAgendamento(i.id, ids))
+    aviso.value = 'Etiquetas da tarefa salvas.'
+  } catch (e) {
+    throw new Error(mensagem(e))
+  }
+}
+
+async function salvarEtiquetasProcesso(ids: number[]) {
+  const p = processoSel.value
+  if (!p) return
+  try {
+    const novo = await etiquetarProcesso(p.id, ids)
+    processos.value = processos.value.map((x) => (x.id === p.id ? { ...x, ...novo } : x))
+    aviso.value = 'Marcadores do processo salvos.'
+  } catch (e) {
+    throw new Error(mensagem(e))
+  }
+}
+
+async function copiarId() {
+  if (!selecionado.value) return
+  try {
+    await navigator.clipboard.writeText(String(selecionado.value.id))
+    aviso.value = 'ID da tarefa copiado.'
+  } catch {
+    aviso.value = `ID da tarefa: ${selecionado.value.id}`
+  }
+}
+
+function irPara(alvo: string) {
+  document.getElementById(alvo)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 watch(id, abrir)
 watch(versao, () => {
   if (id.value != null) {
@@ -280,6 +346,7 @@ watch(versao, () => {
   }
 })
 onMounted(async () => {
+  void carregarEtiquetas()
   await carregarUsuarios()
   await abrir()
 })
@@ -287,19 +354,11 @@ onMounted(async () => {
 
 <template>
   <section>
-    <h1>Agenda</h1>
+    <h1>{{ id == null ? 'Tarefas' : 'Tarefa' }}</h1>
     <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
     <p v-if="aviso" class="ok" role="status">{{ aviso }}</p>
 
-    <div v-if="id == null" class="agenda-resumo">
-      <p>Escolha um compromisso ou prazo na barra de agenda, ao lado do menu, para ver tudo sobre o processo.</p>
-      <ul class="lista-simples">
-        <li><b>{{ grupos.vencidos.length }}</b> vencido(s)</li>
-        <li><b>{{ grupos.hoje.length }}</b> para hoje</li>
-        <li><b>{{ grupos.proximos.length }}</b> nos próximos 7 dias</li>
-      </ul>
-      <button type="button" class="botao-primario" @click="abrirAgendar()">+ Agendar</button>
-    </div>
+    <TarefasPainel v-if="id == null" />
 
     <p v-else-if="carregando" class="suave">Carregando...</p>
     <p v-else-if="!selecionado" class="suave">
@@ -307,127 +366,182 @@ onMounted(async () => {
       <button type="button" class="botao-secundario" @click="roteador.push({ name: 'agenda' })">Voltar</button>
     </p>
 
-    <div v-else class="agenda-detalhe">
-      <section class="ficha" aria-label="Agendamento">
-        <header class="cartao-topo">
-          <BolinhaTipo :tipo="selecionado.tipo" />
-          <h2>{{ ROTULO_TIPO[selecionado.tipo] }}</h2>
-          <span v-if="selecionado.urgente" class="urgente"><span aria-hidden="true">⚠</span> URGENTE</span>
-          <span class="cartao-quando">{{ rotuloRelativo(selecionado.data, hoje) }}</span>
-        </header>
-        <p v-if="selecionado.descricao" class="texto-livre">{{ selecionado.descricao }}</p>
-        <dl class="dados-processo">
-          <div><dt>Cliente</dt><dd>{{ processoSel?.clienteNome ?? '—' }}</dd></div>
-          <div><dt>Classe</dt><dd>{{ classeDoProcesso || '—' }}</dd></div>
-          <template v-if="selecionado.prazoFatal">
-            <div><dt>Prazo fatal</dt><dd>{{ formatarData(selecionado.prazoFatal) }}</dd></div>
-            <div><dt>Prazo do escritório</dt><dd>{{ formatarData(selecionado.prazoInterno) }}</dd></div>
-          </template>
-          <template v-else>
-            <div><dt>Data e hora</dt><dd>{{ quando(selecionado) }}</dd></div>
-            <div v-if="selecionado.modalidade"><dt>Modalidade</dt><dd>{{ ROTULO_MODALIDADE[selecionado.modalidade] }}<template v-if="selecionado.localOuLink"> · {{ selecionado.localOuLink }}</template></dd></div>
-          </template>
-          <div><dt>Agendamento</dt><dd>{{ selecionado.tipo }}</dd></div>
-          <div><dt>Situação</dt><dd>{{ ROTULO_STATUS[selecionado.status] }}</dd></div>
-          <div><dt>Responsável</dt><dd :title="nome(selecionado.responsavelId)">{{ iniciais(nome(selecionado.responsavelId)) }} · {{ nome(selecionado.responsavelId) }}</dd></div>
-        </dl>
-        <div class="providencia">
-          <label v-if="podeDefinirProvidencia">
-            Providência: o que deve ser feito
-            <textarea v-model="providencia" rows="3" maxlength="2000" placeholder="Quem vai resolver descreve aqui o que precisa ser feito."></textarea>
-          </label>
-          <p v-else><b>Providência:</b> {{ selecionado.providencia || 'ainda não definida pelo responsável.' }}</p>
-          <button v-if="podeDefinirProvidencia" type="button" class="botao-secundario" :disabled="salvandoProvidencia || providencia.trim() === (selecionado.providencia ?? '')" @click="salvarProvidencia">
-            Salvar providência
-          </button>
+    <div v-else class="agenda-detalhe ficha-tarefa">
+      <div class="ficha-barra">
+        <button type="button" class="link-acao" @click="roteador.push({ name: 'agenda' })">« Voltar às tarefas</button>
+        <span class="ficha-id">
+          ID da tarefa <b>{{ selecionado.id }}</b>
+          <button type="button" class="botao-icone" title="Copiar o ID" aria-label="Copiar o ID da tarefa" @click="copiarId">⧉</button>
+        </span>
+      </div>
+
+      <div class="ficha-colunas">
+        <div class="ficha-principal">
+          <section class="ficha" aria-label="Agendamento">
+            <header class="cartao-topo">
+              <BolinhaTipo :tipo="selecionado.tipo" />
+              <h2 class="ficha-titulo">{{ ROTULO_TIPO[selecionado.tipo] }}</h2>
+              <span v-if="selecionado.urgente" class="urgente"><span aria-hidden="true">⚠</span> URGENTE</span>
+              <span class="cartao-quando">{{ rotuloRelativo(selecionado.data, hoje) }}</span>
+            </header>
+            <p class="ficha-subtitulo">
+              <span>{{ selecionado.providencia || selecionado.descricao || ROTULO_TIPO[selecionado.tipo] }}</span>
+              <span v-if="selecionado.prazoFatal" class="fatal" title="Prazo fatal">⏰ {{ formatarData(selecionado.prazoFatal) }}</span>
+            </p>
+            <p class="ficha-situacao">
+              <span>📅 {{ quando(selecionado) }}</span>
+              <span class="selo" :class="'situacao-' + selecionado.status">{{ ROTULO_STATUS[selecionado.status] }}</span>
+            </p>
+            <SeletorEtiquetas :ids="selecionado.etiquetaIds" :pode-editar="podeDefinirProvidencia" :salvar="salvarEtiquetasTarefa" />
+            <p v-if="selecionado.descricao && selecionado.providencia" class="texto-livre">{{ selecionado.descricao }}</p>
+            <dl class="dados-processo">
+              <div><dt>Cliente</dt><dd>{{ processoSel?.clienteNome ?? '—' }}</dd></div>
+              <div><dt>Classe</dt><dd>{{ classeDoProcesso || '—' }}</dd></div>
+              <template v-if="selecionado.prazoFatal">
+                <div><dt>Prazo fatal</dt><dd>{{ formatarData(selecionado.prazoFatal) }}</dd></div>
+                <div><dt>Prazo do escritório</dt><dd>{{ formatarData(selecionado.prazoInterno) }}</dd></div>
+              </template>
+              <template v-else>
+                <div><dt>Data e hora</dt><dd>{{ quando(selecionado) }}</dd></div>
+                <div v-if="selecionado.modalidade"><dt>Modalidade</dt><dd>{{ ROTULO_MODALIDADE[selecionado.modalidade] }}<template v-if="selecionado.localOuLink"> · {{ selecionado.localOuLink }}</template></dd></div>
+              </template>
+              <div><dt>Agendamento</dt><dd>{{ selecionado.tipo }}</dd></div>
+              <div><dt>Situação</dt><dd>{{ ROTULO_STATUS[selecionado.status] }}</dd></div>
+              <div><dt>Responsável</dt><dd :title="nome(selecionado.responsavelId)">{{ iniciais(nome(selecionado.responsavelId)) }} · {{ nome(selecionado.responsavelId) }}</dd></div>
+            </dl>
+            <div class="providencia">
+              <label v-if="podeDefinirProvidencia">
+                Providência: o que deve ser feito
+                <textarea v-model="providencia" rows="3" maxlength="2000" placeholder="Quem vai resolver descreve aqui o que precisa ser feito."></textarea>
+              </label>
+              <p v-else><b>Providência:</b> {{ selecionado.providencia || 'ainda não definida pelo responsável.' }}</p>
+              <button v-if="podeDefinirProvidencia" type="button" class="botao-secundario" :disabled="salvandoProvidencia || providencia.trim() === (selecionado.providencia ?? '')" @click="salvarProvidencia">
+                Salvar providência
+              </button>
+            </div>
+            <p v-if="selecionado.alertaAudiencia" class="alerta"><span aria-hidden="true">🔔</span> Audiência em até 10 dias</p>
+            <div class="ficha-rodape">
+              <label v-if="podeFinalizar" class="marcar">
+                <input type="checkbox" :disabled="enviandoConclusao" @change="aoFinalizar" /> Concluído
+              </label>
+              <label v-if="podeReagendar" class="marcar">
+                <input type="checkbox" :checked="reagendando" @change="alternarReagendamento" /> Reagendamento
+              </label>
+              <button v-if="selecionado.processoId" type="button" class="botao-secundario" @click="abrirAgendar(selecionado.processoId)">
+                Agendar neste processo
+              </button>
+            </div>
+            <form v-if="reagendando" class="linha-form reagendar" @submit.prevent="confirmarReagendamento">
+              <label>
+                {{ selecionado.hora ? 'Novo dia' : 'Nova data de trabalho (até ' + formatarData(selecionado.prazoFatal) + ')' }}
+                <input v-model="novaData" type="date" required :max="selecionado.prazoFatal ?? undefined" />
+              </label>
+              <label v-if="selecionado.hora">Nova hora <input v-model="novaHora" type="time" required /></label>
+              <label>Motivo <input v-model="motivoReag" maxlength="500" required /></label>
+              <button type="submit" class="botao-primario">Reagendar</button>
+            </form>
+            <FormMotivo
+              v-if="finalizando"
+              rotulo="Resumo do atendimento"
+              botao="Concluir atendimento"
+              :obrigatorio="false"
+              :ocupado="enviandoConclusao"
+              @enviar="(t) => concluir(t)"
+              @cancelar="finalizando = false"
+            />
+          </section>
+
+          <section v-if="processoSel" aria-label="Dados do processo">
+            <h3>Informações gerais <span v-if="concluido" class="selo">Concluído em {{ formatarData(processoSel.concluidoEm) }}</span></h3>
+            <dl class="dados-processo">
+              <div><dt>Número</dt><dd>{{ processoSel.numeroFormatado }}</dd></div>
+              <div><dt>Cliente</dt><dd>{{ processoSel.clienteNome }}</dd></div>
+              <div><dt>Tribunal</dt><dd>{{ processoSel.tribunal }}</dd></div>
+              <div v-if="processoSel.varaComarca"><dt>Vara / comarca</dt><dd>{{ processoSel.varaComarca }}</dd></div>
+              <div v-if="processoSel.classe"><dt>Classe</dt><dd>{{ processoSel.classe }}</dd></div>
+              <div v-if="processoSel.situacao"><dt>Situação</dt><dd>{{ processoSel.situacao }}</dd></div>
+              <div><dt>Advogado titular</dt><dd>{{ nome(processoSel.advogadoId) }}</dd></div>
+            </dl>
+            <div class="etiquetas-processo">
+              <span class="suave">Marcadores do processo:</span>
+              <SeletorEtiquetas :ids="processoSel.etiquetaIds" :pode-editar="temPerfil('SOCIA')" :salvar="salvarEtiquetasProcesso" />
+            </div>
+            <p v-if="processoSel.partes?.length" class="suave">
+              Partes: {{ processoSel.partes.map((p) => p.nome + ' (' + p.papel.toLowerCase() + ')').join(' · ') }}
+            </p>
+            <div class="cartao-acoes">
+              <button v-if="!concluido && podeConcluir" type="button" class="botao-secundario" @click="concluirDoProcesso">Concluir processo</button>
+              <button v-if="concluido && temPerfil('SOCIA')" type="button" class="botao-secundario" @click="reabrirDoProcesso">Reabrir processo</button>
+              <button v-if="processoSel.clienteAtualizadoEm && !movimentacao" type="button" class="botao-secundario" @click="clienteAtualizado">
+                Cliente atualizado em {{ formatarData(processoSel.clienteAtualizadoEm) }} · registrar de novo
+              </button>
+            </div>
+          </section>
+
+          <section v-if="publicacaoOrigem" aria-label="Publicação de origem">
+            <h3>Publicação</h3>
+            <dl class="dados-processo dados-publicacao">
+              <div><dt>Disponibilização</dt><dd>{{ formatarData(publicacaoOrigem.dataPublicacao) }}</dd></div>
+              <div><dt>Vara / órgão</dt><dd>{{ publicacaoOrigem.metadados?.orgao || '—' }}</dd></div>
+              <div><dt>Tribunal</dt><dd>{{ publicacaoOrigem.tribunal || '—' }}</dd></div>
+              <div v-if="publicacaoOrigem.metadados?.tipoComunicacao"><dt>Comunicação</dt><dd>{{ publicacaoOrigem.metadados.tipoComunicacao }}</dd></div>
+            </dl>
+            <p class="texto-livre suave">{{ publicacaoOrigem.resumo || 'Não há texto de publicação.' }}</p>
+          </section>
+
+          <section id="historico" aria-label="Linha do tempo">
+            <h3>Tramitação <span class="suave">(o que já foi feito e o que vem)</span></h3>
+            <LinhaDoTempo :marcos="marcos" :hoje="hoje" :destaque="selecionado.id" />
+          </section>
+
+          <section v-if="selecionado.processoId" aria-label="Anotar no processo">
+            <h3>O que já foi feito neste processo</h3>
+            <p class="suave">Anote o andamento para que outro advogado se inteire quando entrar no caso. Fica no histórico, com autor e data, e não pode ser apagado.</p>
+            <form class="linha-form form-nota" @submit.prevent="registrarNota">
+              <label>
+                Nova anotação
+                <textarea v-model="nota" rows="3" maxlength="5000" required placeholder="Ex.: protocolada a réplica; aguardando decisão sobre a prova pericial."></textarea>
+              </label>
+              <button type="submit" class="botao-primario" :disabled="salvandoNota || !nota.trim()">Registrar anotação</button>
+            </form>
+          </section>
         </div>
-        <p v-if="selecionado.alertaAudiencia" class="alerta"><span aria-hidden="true">🔔</span> Audiência em até 10 dias</p>
-        <div class="ficha-rodape">
-          <label v-if="podeFinalizar" class="marcar">
-            <input type="checkbox" :checked="false" @change="aoFinalizar" /> Concluído
-          </label>
-          <label v-if="podeReagendar" class="marcar">
-            <input type="checkbox" :checked="reagendando" @change="alternarReagendamento" /> Reagendamento
-          </label>
-          <button v-if="selecionado.processoId" type="button" class="botao-secundario" @click="abrirAgendar(selecionado.processoId)">
-            Agendar neste processo
-          </button>
-        </div>
-        <form v-if="reagendando" class="linha-form reagendar" @submit.prevent="confirmarReagendamento">
-          <label>
-            {{ selecionado.hora ? 'Novo dia' : 'Nova data de trabalho (até ' + formatarData(selecionado.prazoFatal) + ')' }}
-            <input v-model="novaData" type="date" required :max="selecionado.prazoFatal ?? undefined" />
-          </label>
-          <label v-if="selecionado.hora">Nova hora <input v-model="novaHora" type="time" required /></label>
-          <label>Motivo <input v-model="motivoReag" maxlength="500" required /></label>
-          <button type="submit" class="botao-primario">Reagendar</button>
-        </form>
-        <FormMotivo
-          v-if="finalizando"
-          rotulo="Resumo do atendimento"
-          botao="Concluir atendimento"
-          :obrigatorio="false"
-          @enviar="(t) => concluir(t)"
-          @cancelar="finalizando = false"
-        />
-      </section>
 
-      <section aria-label="Linha do tempo">
-        <h3>Linha do tempo <span class="suave">(o que já foi feito)</span></h3>
-        <LinhaDoTempo :marcos="marcos" :hoje="hoje" :destaque="selecionado.id" />
-      </section>
+        <aside class="ficha-lateral">
+          <section aria-label="Prazos">
+            <h3>Prazos</h3>
+            <dl v-if="selecionado.prazoFatal" class="lista-prazos">
+              <div v-if="selecionado.inicioPrazo"><dt>Início</dt><dd>{{ formatarData(selecionado.inicioPrazo) }}</dd></div>
+              <div><dt>Prazo do escritório</dt><dd>{{ formatarData(selecionado.prazoInterno) }}</dd></div>
+              <div class="fatal"><dt>Prazo fatal</dt><dd>{{ formatarData(selecionado.prazoFatal) }}</dd></div>
+            </dl>
+            <dl v-else class="lista-prazos">
+              <div><dt>Data e hora</dt><dd>{{ quando(selecionado) }}</dd></div>
+              <div v-if="selecionado.duracaoMin"><dt>Duração</dt><dd>{{ selecionado.duracaoMin }} min</dd></div>
+            </dl>
+          </section>
 
-      <section aria-label="Observações do agendamento">
-        <AgendamentoDetalhe :id="selecionado.id" :key="selecionado.id" @mudou="mudou" />
-        <QuadroSugestao v-if="selecionado.tipo === 'ATD' && podeHonorarios" :agendamento-id="selecionado.id" :pode-assinar="temPerfil('SOCIA')" />
-      </section>
+          <section v-if="movimentacao && podeAtualizarCliente" class="aviso-cliente" aria-label="Atualizar cliente">
+            <p>
+              <b>📣 Atualizar o cliente.</b> Houve movimentação em {{ formatarData(movimentacao) }} e o cliente ainda não foi avisado.
+            </p>
+            <div class="cartao-acoes">
+              <router-link class="botao-secundario como-botao" to="/relatorios">Gerar relatório ao cliente</router-link>
+              <button type="button" class="botao-primario" @click="clienteAtualizado">Marcar cliente atualizado</button>
+            </div>
+          </section>
 
-      <section v-if="movimentacao && podeAtualizarCliente" class="aviso-cliente" aria-label="Atualizar cliente">
-        <p>
-          <b>📣 Atualizar o cliente.</b> Houve movimentação em {{ formatarData(movimentacao) }} e o cliente ainda não foi avisado.
-        </p>
-        <div class="cartao-acoes">
-          <router-link class="botao-secundario como-botao" to="/relatorios">Gerar relatório ao cliente</router-link>
-          <button type="button" class="botao-primario" @click="clienteAtualizado">Marcar cliente atualizado</button>
-        </div>
-      </section>
+          <section id="documentos" aria-label="Observações do agendamento">
+            <AgendamentoDetalhe :id="selecionado.id" :key="selecionado.id" @mudou="mudou" />
+            <QuadroSugestao v-if="selecionado.tipo === 'ATD' && podeHonorarios" :agendamento-id="selecionado.id" :pode-assinar="temPerfil('SOCIA')" />
+          </section>
+        </aside>
+      </div>
 
-      <section v-if="processoSel" aria-label="Dados do processo">
-        <h3>Processo <span v-if="concluido" class="selo">Concluído em {{ formatarData(processoSel.concluidoEm) }}</span></h3>
-        <dl class="dados-processo">
-          <div><dt>Número</dt><dd>{{ processoSel.numeroFormatado }}</dd></div>
-          <div><dt>Cliente</dt><dd>{{ processoSel.clienteNome }}</dd></div>
-          <div><dt>Tribunal</dt><dd>{{ processoSel.tribunal }}</dd></div>
-          <div v-if="processoSel.varaComarca"><dt>Vara / comarca</dt><dd>{{ processoSel.varaComarca }}</dd></div>
-          <div v-if="processoSel.classe"><dt>Classe</dt><dd>{{ processoSel.classe }}</dd></div>
-          <div v-if="processoSel.situacao"><dt>Situação</dt><dd>{{ processoSel.situacao }}</dd></div>
-          <div><dt>Advogado titular</dt><dd>{{ nome(processoSel.advogadoId) }}</dd></div>
-        </dl>
-        <div class="cartao-acoes">
-          <button v-if="!concluido && podeConcluir" type="button" class="botao-secundario" @click="concluirDoProcesso">Concluir processo</button>
-          <button v-if="concluido && temPerfil('SOCIA')" type="button" class="botao-secundario" @click="reabrirDoProcesso">Reabrir processo</button>
-          <button v-if="processoSel.clienteAtualizadoEm && !movimentacao" type="button" class="botao-secundario" @click="clienteAtualizado">
-            Cliente atualizado em {{ formatarData(processoSel.clienteAtualizadoEm) }} · registrar de novo
-          </button>
-        </div>
-        <p v-if="processoSel.partes?.length" class="suave">
-          Partes: {{ processoSel.partes.map((p) => p.nome + ' (' + p.papel.toLowerCase() + ')').join(' · ') }}
-        </p>
-      </section>
-
-      <section v-if="selecionado.processoId" aria-label="Anotar no processo">
-        <h3>O que já foi feito neste processo</h3>
-        <p class="suave">Anote o andamento para que outro advogado se inteire quando entrar no caso. Fica no histórico, com autor e data, e não pode ser apagado.</p>
-        <form class="linha-form form-nota" @submit.prevent="registrarNota">
-          <label>
-            Nova anotação
-            <textarea v-model="nota" rows="3" maxlength="5000" required placeholder="Ex.: protocolada a réplica; aguardando decisão sobre a prova pericial."></textarea>
-          </label>
-          <button type="submit" class="botao-primario" :disabled="salvandoNota || !nota.trim()">Registrar anotação</button>
-        </form>
-      </section>
-
-
+      <nav class="ficha-acoes-fixas" aria-label="Atalhos da tarefa">
+        <a href="#documentos" class="botao-secundario como-botao" @click.prevent="irPara('documentos')">📎 Documentos e observações</a>
+        <a href="#historico" class="botao-secundario como-botao" @click.prevent="irPara('historico')">🕑 Histórico</a>
+      </nav>
     </div>
   </section>
 </template>

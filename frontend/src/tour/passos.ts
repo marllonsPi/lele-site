@@ -48,6 +48,14 @@ export const PASSOS: Passo[] = [
     noMenu: true,
   },
   {
+    id: 'tarefas',
+    titulo: 'Tarefas: lista, calendário e filtros',
+    texto: 'Em Agenda você vê suas tarefas do período em lista ou no calendário do mês e da semana, filtra por tipo, situação e etiqueta e abre a ficha com um clique. As sócias também veem a equipe, fazem alteração em massa e cadastram etiquetas.',
+    rota: '/agenda',
+    alvo: alvoMenu('/agenda'),
+    noMenu: true,
+  },
+  {
     id: 'prazos',
     titulo: 'Prazos e dupla conferência',
     texto: 'Todo prazo pertence a um processo e tem início, prazo interno (3 dias úteis antes) e prazo fatal. Quem lança não é quem confere: outra pessoa valida a contagem antes de ficar tudo certo.',

@@ -88,6 +88,13 @@ Cada usuario tem sua agenda com os afazeres do dia, com sinalizacao de status:
 
 As cores de status ficam no fundo/borda do cartao; a bolinha indica o tipo (item 5). Compromissos com hora marcada (AUD e ATD) aparecem em ordem de horario.
 
+Acrescimo de 2026-12-03 (pedido da usuaria: fluxo parecido com o CPJ-3C da Preambulo, sem copiar nome nem identidade visual):
+- Tela de Tarefas: periodo (de/ate, ate 100 dias), filtros (tipo, situacao, etiqueta, urgente, busca), total filtrado, lista ou calendario do mes/semana. Socia ve tambem a agenda de uma pessoa ou da equipe inteira.
+- Ficha da tarefa em duas colunas (tarefa, processo, publicacao de origem e tramitacao; prazos, observacoes e anexos), com Concluido e Reagendamento no rodape como antes.
+- Inicio: tarefas atrasadas e contadores "vence hoje / em 1 dia / em 2 dias / em 3 dias ou mais"; socia alterna Minhas/Equipe.
+- Etiquetas (marcadores) cadastradas pelas socias; marcam processos (so socias) e tarefas (responsavel ou socia). Nunca apagadas, so desativadas.
+- Alteracao em massa (so socias): novo responsavel e/ou nova data para varias tarefas em aberto, motivo obrigatorio registrado em cada uma; tudo ou nada; prazo muda so a data de trabalho (nunca o fatal), AUD/ATD mantem a hora.
+
 ## 8. DISTRIBUICAO E CRIACAO DE AGENDAMENTOS
 - As socias distribuem as tarefas para Luana, para os advogados e, futuramente, para os estagiarios, definindo responsavel, tipo e prazos.
 - Luana (assistente juridica) pode incluir agendamentos dentro de cada processo a que tem acesso (processos da Leticia, da Lorraynny e da Andressa), atribuindo-os a ela mesma ou a estagiarios. Ela nao atribui tarefas a advogados nem as socias.

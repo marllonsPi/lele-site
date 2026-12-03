@@ -59,8 +59,12 @@ export function agruparAgenda(itens: ItemAgenda[], hoje: string): Record<Faixa, 
 
 export type SituacaoMarco = 'futuro' | 'hoje' | 'vencido' | 'feito' | 'registro'
 
+/** Grupo do marco na tramitacao (filtro da linha do tempo). */
+export type CategoriaMarco = 'publicacao' | 'prazo' | 'conferencia' | 'nota'
+
 export interface Marco {
   chave: string
+  categoria?: CategoriaMarco
   data: string
   hora: string | null
   situacao: SituacaoMarco
@@ -98,6 +102,58 @@ const ROTULO_EVENTO: Record<EventoLinha['tipo'], string> = {
   NOTA: 'Anotação',
 }
 
+const CATEGORIA_EVENTO: Record<EventoLinha['tipo'], CategoriaMarco> = {
+  LANCADO: 'conferencia',
+  PRAZO_CONFERIDO: 'conferencia',
+  FINALIZADO: 'conferencia',
+  CONFERIDO: 'conferencia',
+  DEVOLVIDO: 'conferencia',
+  OBSERVACAO: 'nota',
+  ANEXO: 'nota',
+  NOTA: 'nota',
+}
+
+/** Um dia da tramitacao: cada cadeia junta o que aconteceu com a mesma tarefa naquele dia (publicacao -> lancar -> validar). */
+export interface DiaTramitacao {
+  data: string
+  cadeias: { chave: string; cabeca: Marco; filhos: Marco[] }[]
+}
+
+const PESO_CATEGORIA: Record<CategoriaMarco, number> = { publicacao: 0, prazo: 1, conferencia: 2, nota: 3 }
+
+/**
+ * Agrupa os marcos por dia (mais recente primeiro) e, no dia, por tarefa: a cabeca e o fato principal (publicacao,
+ * prazo ou compromisso) e os filhos sao os passos seguintes (lancamento, conferencia, finalizacao, observacoes).
+ */
+export function agruparTramitacao(marcos: Marco[]): DiaTramitacao[] {
+  const dias: DiaTramitacao[] = []
+  for (const m of marcos) {
+    let dia = dias.find((d) => d.data === m.data)
+    if (!dia) {
+      dia = { data: m.data, cadeias: [] }
+      dias.push(dia)
+    }
+    const chave = m.agendamentoId != null ? `ag-${m.agendamentoId}` : m.chave
+    const cadeia = dia.cadeias.find((c) => c.chave === chave)
+    if (!cadeia) {
+      dia.cadeias.push({ chave, cabeca: m, filhos: [] })
+      continue
+    }
+    const peso = (x: Marco) => PESO_CATEGORIA[x.categoria ?? 'nota']
+    const antes = (a: Marco, b: Marco) => peso(a) < peso(b) || (peso(a) === peso(b) && (a.hora ?? '') < (b.hora ?? ''))
+    if (antes(m, cadeia.cabeca)) {
+      cadeia.filhos.unshift(cadeia.cabeca)
+      cadeia.cabeca = m
+    } else {
+      cadeia.filhos.push(m)
+    }
+  }
+  dias.sort((a, b) => b.data.localeCompare(a.data))
+  // dentro da cadeia, os passos vem na ordem em que aconteceram (lancar -> conferir -> finalizar)
+  for (const d of dias) for (const c of d.cadeias) c.filhos.sort((a, b) => (a.hora ?? '').localeCompare(b.hora ?? ''))
+  return dias
+}
+
 /**
  * Junta tudo do processo numa linha do tempo unica, do mais distante no futuro ao mais antigo:
  * marcos previstos (prazo interno/fatal, audiencia, atendimento), publicacoes e fatos ja registrados.
@@ -111,34 +167,34 @@ export function montarMarcos(itens: ItemAgenda[], publicacoes: Publicacao[], eve
       if (i.prazoFatal) {
         marcos.push({
           chave: `fatal-${i.id}`, data: i.prazoFatal, hora: null, situacao: situacaoPrevista(i.prazoFatal, hoje, feito),
-          rotulo: 'Prazo fatal', titulo: nome, detalhe: ROTULO_TIPO[i.tipo], autorId: i.responsavelId, agendamentoId: i.id,
+          categoria: 'prazo', rotulo: 'Prazo fatal', titulo: nome, detalhe: ROTULO_TIPO[i.tipo], autorId: i.responsavelId, agendamentoId: i.id,
         })
       }
       if (i.prazoInterno) {
         marcos.push({
           chave: `interno-${i.id}`, data: i.prazoInterno, hora: null, situacao: situacaoPrevista(i.prazoInterno, hoje, feito),
-          rotulo: 'Prazo interno', titulo: nome, detalhe: 'Data de trabalho do escritório', autorId: i.responsavelId, agendamentoId: i.id,
+          categoria: 'prazo', rotulo: 'Prazo interno', titulo: nome, detalhe: 'Data de trabalho do escritório', autorId: i.responsavelId, agendamentoId: i.id,
         })
       }
     } else {
       const local = [i.modalidade ? i.modalidade.toLowerCase() : '', i.localOuLink ?? ''].filter(Boolean).join(' · ')
       marcos.push({
         chave: `comp-${i.id}`, data: i.data, hora: i.hora ? i.hora.substring(0, 5) : null,
-        situacao: situacaoPrevista(i.data, hoje, feito), rotulo: ROTULO_TIPO[i.tipo], titulo: nome,
+        situacao: situacaoPrevista(i.data, hoje, feito), categoria: 'prazo', rotulo: ROTULO_TIPO[i.tipo], titulo: nome,
         detalhe: local || null, autorId: i.responsavelId, agendamentoId: i.id,
       })
     }
   }
   for (const p of publicacoes) {
     marcos.push({
-      chave: `pub-${p.id}`, data: p.dataPublicacao, hora: null, situacao: 'registro', rotulo: 'Publicação',
+      chave: `pub-${p.id}`, data: p.dataPublicacao, hora: null, situacao: 'registro', categoria: 'publicacao', rotulo: 'Publicação',
       titulo: p.resumo || 'Publicação no diário', detalhe: p.tribunal, autorId: null, agendamentoId: p.agendamentoId,
     })
   }
   eventos.forEach((e, n) => {
     const { data, hora } = dataHoraLocal(e.quando)
     marcos.push({
-      chave: `ev-${n}-${e.agendamentoId}`, data, hora, situacao: 'registro', rotulo: ROTULO_EVENTO[e.tipo],
+      chave: `ev-${n}-${e.agendamentoId}`, data, hora, situacao: 'registro', categoria: CATEGORIA_EVENTO[e.tipo], rotulo: ROTULO_EVENTO[e.tipo],
       titulo: e.titulo, detalhe: e.detalhe, autorId: e.autorId, agendamentoId: e.agendamentoId,
     })
   })

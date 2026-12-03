@@ -429,6 +429,21 @@ public class CadastroService {
 				&& !processos.findByClienteIdAndAdvogadoIdInOrderByIdDesc(clienteId, titulares).isEmpty();
 	}
 
+	/** Etiquetas atuais de um processo visivel (base para validar a nova lista). */
+	@Transactional(readOnly = true)
+	public Set<Long> etiquetasDoProcesso(UsuarioLogado usuario, Long id) {
+		return Set.copyOf(obterProcessoVisivel(usuario, id).getEtiquetaIds());
+	}
+
+	/** Grava as etiquetas ja validadas por {@link EtiquetaService}. */
+	@Transactional
+	ProcessoDto definirEtiquetas(UsuarioLogado usuario, Long id, Set<Long> ids) {
+		Processo p = obterProcessoVisivel(usuario, id);
+		p.definirEtiquetas(ids);
+		auditoria.registrar(usuario.id(), "PROCESSO_ETIQUETADO", "processo", String.valueOf(id), null);
+		return paraDto(p);
+	}
+
 	private Processo obterProcessoVisivel(UsuarioLogado usuario, Long id) {
 		Processo p = processos.findById(id).orElseThrow(() -> new CadastroNaoEncontradoException("Processo nao encontrado"));
 		if (!visibilidade.podeVer(usuario, Escopo.PROCESSO, p.getAdvogadoId())) {

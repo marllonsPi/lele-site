@@ -1,6 +1,10 @@
 package br.com.crispimcampos.gestao.agenda;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,6 +14,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "agendamento")
@@ -93,6 +100,13 @@ class Agendamento {
 
 	@Column(name = "providencia")
 	private String providencia;
+
+	/** Marcadores da tarefa (V30); catalogo no modulo cadastros. */
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "agendamento_etiqueta", joinColumns = @JoinColumn(name = "agendamento_id"))
+	@Column(name = "etiqueta_id")
+	@BatchSize(size = 200)
+	private Set<Long> etiquetaIds = new HashSet<>();
 
 	protected Agendamento() {
 	}
@@ -225,6 +239,21 @@ class Agendamento {
 	Instant getCriadoEm() { return criadoEm; }
 	String getProvidencia() { return providencia; }
 	void definirProvidencia(String texto) { this.providencia = texto; }
+	Set<Long> getEtiquetaIds() { return etiquetaIds; }
+
+	void definirEtiquetas(Set<Long> ids) {
+		etiquetaIds.clear();
+		etiquetaIds.addAll(ids);
+	}
+
+	/** Troca quem resolve o item em aberto (alteracao em massa das socias). Nao mexe em prazos nem na conferencia. */
+	void atribuir(Long novoResponsavel) {
+		if (status != StatusAgendamento.PENDENTE && status != StatusAgendamento.DEVOLVIDO
+				&& status != StatusAgendamento.AGUARDANDO_CONFERENCIA_PRAZO) {
+			throw new IllegalStateException("So item em aberto troca de responsavel");
+		}
+		this.responsavelId = novoResponsavel;
+	}
 	Long getFinalizadoPor() { return finalizadoPor; }
 	Instant getFinalizadoEm() { return finalizadoEm; }
 	Long getId() { return id; }

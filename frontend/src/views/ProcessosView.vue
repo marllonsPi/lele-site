@@ -21,6 +21,11 @@ import AnexosPainel from '../components/AnexosPainel.vue'
 import Feedback from '../components/Feedback.vue'
 import Modal from '../components/Modal.vue'
 import SeletorOrdem from '../components/SeletorOrdem.vue'
+import EtiquetasChips from '../components/EtiquetasChips.vue'
+import SeletorEtiquetas from '../components/SeletorEtiquetas.vue'
+import { etiquetarProcesso } from '../api/etiquetas'
+import { ApiError } from '../api/http'
+import { useEtiquetas } from '../composables/useEtiquetas'
 import { useOrdenacao } from '../composables/useOrdenacao'
 import { az, azPor, azRotulos, porNome } from '../utils/ordenacao'
 import { useFeedback } from '../composables/useFeedback'
@@ -47,7 +52,22 @@ const ordem = useOrdenacao<Processo>('processos', [
   { chave: 'responsavel', rotulo: 'Responsável', valor: (p) => nome(p.advogadoId) },
   { chave: 'situacao', rotulo: 'Situação', valor: (p) => (p.ativo ? 'Ativos' : 'Inativos') },
 ])
-const gruposLista = computed(() => ordem.grupos(processos.value))
+const { ativas: etiquetasAtivas, carregar: carregarEtiquetas } = useEtiquetas()
+/** Filtro por marcador (Estrategico, Sensivel...), feito na tela. */
+const etiquetaFiltro = ref<number | ''>('')
+const filtrados = computed(() =>
+  etiquetaFiltro.value === '' ? processos.value : processos.value.filter((p) => (p.etiquetaIds ?? []).includes(etiquetaFiltro.value as number)),
+)
+const gruposLista = computed(() => ordem.grupos(filtrados.value))
+
+async function salvarEtiquetas(p: Processo, ids: number[]) {
+  try {
+    const novo = await etiquetarProcesso(p.id, ids)
+    processos.value = processos.value.map((x) => (x.id === p.id ? { ...x, etiquetaIds: novo.etiquetaIds ?? ids } : x))
+  } catch (e) {
+    throw new Error(e instanceof ApiError && e.detalhe ? e.detalhe : 'Não foi possível salvar os marcadores.')
+  }
+}
 const clientes = ref<Cliente[]>([])
 const carregando = ref(true)
 const clienteFiltro = ref<number | null>(rota.query.cliente ? Number(rota.query.cliente) : null)
@@ -137,6 +157,7 @@ function alternar(id: number) {
 }
 
 onMounted(async () => {
+  void carregarEtiquetas()
   await carregarUsuarios()
   await Promise.all([prepararFormulario(), recarregar()])
 })
@@ -161,6 +182,13 @@ onMounted(async () => {
         <select v-model="areaFiltro" @change="recarregar">
           <option value="">Todas</option>
           <option v-for="a in azPor(AREAS, ROTULO_AREA)" :key="a" :value="a">{{ ROTULO_AREA[a] }}</option>
+        </select>
+      </label>
+      <label>
+        Marcador
+        <select v-model="etiquetaFiltro">
+          <option value="">Todos</option>
+          <option v-for="e in etiquetasAtivas" :key="e.id" :value="e.id">{{ e.nome }}</option>
         </select>
       </label>
       <button v-if="ehSocia" type="button" class="botao-primario" @click="abrirNovo">Novo processo</button>
@@ -202,7 +230,7 @@ onMounted(async () => {
     </Modal>
 
     <Feedback :erro="erro" :aviso="aviso" />
-    <SeletorOrdem :ordem="ordem" :total="processos.length" />
+    <SeletorOrdem :ordem="ordem" :total="filtrados.length" />
     <p v-if="carregando">Carregando...</p>
     <p v-else-if="processos.length === 0" class="suave">Nenhum processo visível para você.</p>
 
@@ -214,6 +242,7 @@ onMounted(async () => {
         <span v-if="!p.ativo" class="selo">Inativo</span>
         <span v-if="p.area" class="selo">{{ ROTULO_AREA[p.area] }}</span>
         <span v-else class="selo selo-pendente">Área pendente</span>
+        <EtiquetasChips :ids="p.etiquetaIds" />
         <span class="cartao-quando">{{ p.tribunal }}</span>
       </header>
       <p>{{ p.clienteNome }}</p>
@@ -231,6 +260,8 @@ onMounted(async () => {
         </template>
       </div>
       <div v-if="abertos.has(p.id)" class="detalhe">
+        <h3>Marcadores</h3>
+        <SeletorEtiquetas :ids="p.etiquetaIds" :pode-editar="ehSocia" :salvar="(ids) => salvarEtiquetas(p, ids)" />
         <h3>Partes</h3>
         <p v-if="p.partes.length === 0" class="suave">Nenhuma parte.</p>
         <ul class="lista-simples">

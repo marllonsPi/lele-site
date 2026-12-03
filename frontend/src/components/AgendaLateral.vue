@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ROTULO_TIPO, TIPOS_PRAZO, type ItemAgenda, type TipoAgendamento } from '../api/agenda'
 import BolinhaTipo from './BolinhaTipo.vue'
+import EtiquetasChips from './EtiquetasChips.vue'
+import { useEtiquetas } from '../composables/useEtiquetas'
 import ClassificarPublicacaoModal from './ClassificarPublicacaoModal.vue'
 import type { Publicacao } from '../api/publicacoes'
 import { useAgendaLateral } from '../composables/useAgendaLateral'
@@ -100,6 +102,7 @@ function abrir(i: ItemAgenda) {
 }
 
 onMounted(async () => {
+  void useEtiquetas().carregar()
   void carregarUsuarios()
   await carregar()
 })
@@ -175,6 +178,7 @@ onMounted(async () => {
               <small>{{ quemDe(i) }}</small>
               <small class="responsavel-sigla">Responsável: <b :title="nome(i.responsavelId)">{{ iniciais(nome(i.responsavelId)) }}</b></small>
               <small v-if="i.aguardandoConferenciaPrazo">⏳ aguarda conferência do prazo</small>
+              <EtiquetasChips :ids="i.etiquetaIds" />
             </button>
           </li>
         </ul>

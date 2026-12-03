@@ -19,8 +19,14 @@ const m = vi.hoisted(() => ({
   reabrirProcesso: vi.fn(),
   reagendar: vi.fn(),
   definirProvidencia: vi.fn(),
+  carregarTarefas: vi.fn(),
+  etiquetarAgendamento: vi.fn(),
 }))
 vi.mock('../api/agenda', async (original) => ({ ...(await original<typeof import('../api/agenda')>()), ...m }))
+vi.mock('../api/etiquetas', async (original) => ({
+  ...(await original<typeof import('../api/etiquetas')>()),
+  listarEtiquetas: vi.fn().mockResolvedValue([{ id: 7, nome: 'Estratégico', cor: '#2563eb', ativo: true }]),
+}))
 vi.mock('../api/publicacoes', async (original) => ({ ...(await original<typeof import('../api/publicacoes')>()), listarPublicacoes: vi.fn().mockResolvedValue([]) }))
 
 async function montar(id: number | null, perfil: 'SOCIA' | 'ADVOGADO' = 'ADVOGADO') {
@@ -37,6 +43,7 @@ describe('AgendaView (detalhe do processo)', () => {
     Object.values(m).forEach((f) => f.mockReset())
     const lista = [item({ id: 1, tipo: 'CON', descricao: 'Contestação' }), item({ id: 2, tipo: 'ATD', descricao: 'Consulta', hora: '09:00:00' })]
     m.carregarAgenda.mockResolvedValue(lista)
+    m.carregarTarefas.mockResolvedValue(lista)
     m.carregarProcessos.mockResolvedValue([
       { id: 1, numeroFormatado: '0000001-31.2025.8.07.0001', tribunal: 'TJDFT', clienteId: 1, clienteNome: 'Cliente Ficticio', advogadoId: 3, ativo: true },
     ])
@@ -49,9 +56,11 @@ describe('AgendaView (detalhe do processo)', () => {
     useAgendaLateral().itens.value = []
   })
 
-  it('sem item escolhido orienta a usar a barra lateral', async () => {
+  it('sem item escolhido mostra a lista de tarefas do periodo', async () => {
     const w = await montar(null)
-    expect(w.text()).toContain('barra de agenda')
+    expect(m.carregarTarefas).toHaveBeenCalled()
+    expect(w.text()).toContain('2 tarefas filtradas')
+    expect(w.findAll('.linha-tarefa')).toHaveLength(2)
   })
 
   it('mostra processo, cliente e linha do tempo do item aberto', async () => {
@@ -65,7 +74,7 @@ describe('AgendaView (detalhe do processo)', () => {
   })
 
   it('finaliza prazo direto e atendimento pede o resumo', async () => {
-    m.finalizar.mockResolvedValue({})
+    m.finalizar.mockImplementation(async (id: number) => item({ id, status: 'EM_CONFERENCIA_SOCIA' }))
     const w = await montar(1)
     await w.find('.ficha-rodape input[type=checkbox]').setValue(true)
     await flushPromises()
@@ -78,6 +87,39 @@ describe('AgendaView (detalhe do processo)', () => {
     await w2.find('form').trigger('submit')
     await flushPromises()
     expect(m.finalizar).toHaveBeenLastCalledWith(2, 'Atendimento realizado.')
+  })
+
+  it('tira o item da barra só no sucesso e não recarrega a agenda', async () => {
+    await useAgendaLateral().carregar()
+    const w = await montar(1)
+    const listaAntes = m.carregarAgenda.mock.calls.length
+    const linhaAntes = m.carregarLinhaDoTempo.mock.calls.length
+    let confirmar!: (valor: ReturnType<typeof item>) => void
+    m.finalizar.mockReturnValue(new Promise((resolve) => { confirmar = resolve }))
+    const marcar = w.find('.ficha-rodape input[type=checkbox]')
+    await marcar.setValue(true)
+    expect(marcar.attributes('disabled')).toBeDefined()
+    await marcar.trigger('change')
+    expect(m.finalizar).toHaveBeenCalledTimes(1)
+    expect(useAgendaLateral().itens.value.map((i) => i.id)).toContain(1)
+    confirmar(item({ id: 1, status: 'EM_CONFERENCIA_SOCIA' }))
+    await flushPromises()
+    expect(useAgendaLateral().itens.value.map((i) => i.id)).toEqual([2])
+    expect(w.text()).toContain('Item finalizado e enviado para conferência.')
+    expect(m.carregarAgenda).toHaveBeenCalledTimes(listaAntes)
+    expect(m.carregarLinhaDoTempo).toHaveBeenCalledTimes(linhaAntes)
+  })
+
+  it('preserva o resumo para tentar novamente se o envio falhar', async () => {
+    m.finalizar.mockRejectedValueOnce(new Error('rede'))
+    const w = await montar(2)
+    await w.find('.ficha-rodape input[type=checkbox]').setValue(true)
+    await w.find('form textarea').setValue('Resumo digitado')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('Não foi possível')
+    expect((w.find('form textarea').element as HTMLTextAreaElement).value).toBe('Resumo digitado')
+    expect(w.find('form button[type=submit]').attributes('disabled')).toBeUndefined()
   })
 
   it('anota no processo o que ja foi feito e mostra na linha do tempo', async () => {
@@ -102,7 +144,7 @@ describe('AgendaView (detalhe do processo)', () => {
     await w.findAll('button').find((b) => b.text() === 'Concluir processo')!.trigger('click')
     await flushPromises()
     expect(m.concluirProcesso).toHaveBeenCalledWith(1)
-    expect(w.text()).toContain('barra de agenda')
+    expect(w.text()).toContain('tarefas filtradas')
   })
 
   it('processo concluido mostra selo e so socia reabre', async () => {
@@ -177,5 +219,22 @@ describe('AgendaView (detalhe do processo)', () => {
     const w = await montar(1)
     expect(w.find('.providencia textarea').exists()).toBe(false)
     expect(w.find('.providencia').text()).toContain('Ligar ao cliente')
+  })
+
+  it('etiqueta a tarefa pela ficha e mostra a publicacao de origem', async () => {
+    m.etiquetarAgendamento.mockImplementation(async (id: number, ids: number[]) => item({ id, etiquetaIds: ids }))
+    await useAgendaLateral().carregar()
+    useAgendaLateral().publicacoes.value = [
+      { id: 9, numeroProcesso: 'x', numeroFormatado: null, titularId: 3, dataPublicacao: '2026-11-10', tribunal: 'TJDFT', resumo: 'Intimação para réplica', fontes: [], somenteEmUmaFonte: false, estado: 'CLASSIFICADA', processoId: 1, sugerirCadastro: false, agendamentoId: 1, motivoDescarte: null, conteudo: null, metadados: { classe: null, orgao: '2ª Vara Cível', tipoComunicacao: null, link: null, partes: [] } },
+    ] as never
+    const w = await montar(1)
+    expect(w.text()).toContain('2ª Vara Cível')
+    expect(w.text()).toContain('Intimação para réplica')
+    await w.findAll('button').find((b) => b.text().includes('Adicionar etiqueta'))!.trigger('click')
+    await w.find('.etiquetas-escolha input[type=checkbox]').setValue(true)
+    await w.findAll('button').find((b) => b.text() === 'Salvar etiquetas')!.trigger('click')
+    await flushPromises()
+    expect(m.etiquetarAgendamento).toHaveBeenCalledWith(1, [7])
+    expect(w.find('.etiqueta').text()).toBe('Estratégico')
   })
 })

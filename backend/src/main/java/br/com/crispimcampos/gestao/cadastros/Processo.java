@@ -13,6 +13,11 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -66,6 +71,13 @@ class Processo {
 	@Column(name = "cliente_atualizado_por")
 	private Long clienteAtualizadoPor;
 
+	/** Marcadores do processo (V30), definidos pelas socias. */
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "processo_etiqueta", joinColumns = @JoinColumn(name = "processo_id"))
+	@Column(name = "etiqueta_id")
+	@BatchSize(size = 200)
+	private Set<Long> etiquetaIds = new HashSet<>();
+
 	protected Processo() {
 	}
 
@@ -105,6 +117,11 @@ class Processo {
 		this.clienteAtualizadoPor = por;
 	}
 
+	void definirEtiquetas(Set<Long> ids) {
+		etiquetaIds.clear();
+		etiquetaIds.addAll(ids);
+	}
+
 	void desativar() {
 		this.ativo = false;
 	}
@@ -124,4 +141,5 @@ class Processo {
 	Long getConcluidoPor() { return concluidoPor; }
 	Instant getClienteAtualizadoEm() { return clienteAtualizadoEm; }
 	Long getClienteAtualizadoPor() { return clienteAtualizadoPor; }
+	Set<Long> getEtiquetaIds() { return etiquetaIds; }
 }

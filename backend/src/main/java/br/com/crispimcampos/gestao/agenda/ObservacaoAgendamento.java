@@ -41,5 +41,6 @@ class ObservacaoAgendamento {
 	Long getId() { return id; }
 	Long getAutorId() { return autorId; }
 	String getTexto() { return texto; }
+	Long getAgendamentoId() { return agendamentoId; }
 	Instant getCriadoEm() { return criadoEm; }
 }

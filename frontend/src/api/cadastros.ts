@@ -62,6 +62,7 @@ export interface Processo {
   concluidoEm?: string | null
   concluidoPor?: number | null
   clienteAtualizadoEm?: string | null
+  etiquetaIds?: number[]
 }
 export interface DadosProcesso {
   numero: string

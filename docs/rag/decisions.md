@@ -45,3 +45,7 @@ Agendamento unico (`agendamento`) serve prazos e compromissos; a data de trabalh
 
 ## 2026-11-12 - Ajuda, tour e assistente
 - Tour e Central de ajuda ficam no frontend (sem backend/banco): roteiro por perfil, 1ª visita marcada em `localStorage` por usuario. O assistente continua uma base local de verbetes (auditavel, sem IA externa nem dado saindo do navegador); ensina so o que o perfil pode usar e os testes garantem coerencia com menu e comandos. Manual e regra de manutencao em `docs/16-ajuda-e-tour.md`.
+
+## 2026-12-03 - Agenda no estilo CPJ-3C
+Referencia so de fluxo (telas publicas do CPJ-3C+): nada de nome, logo ou identidade visual. A barra lateral desenhada pela usuaria continua; a tela `/agenda` sem id virou a lista/calendario e a ficha ganhou duas colunas. Etiquetas ficam no modulo `cadastros` (catalogo + vinculo do processo) e o vinculo da tarefa no `agenda` (evita ciclo entre modulos); vinculo e `@ElementCollection` (sem historico proprio, a auditoria registra quem mudou). Alteracao em massa e so de socias, tudo ou nada, e nunca mexe no prazo fatal nem na conferencia. Calendario abre no mes (padrao escolhido sem resposta da usuaria; a escolha fica salva por navegador).
+

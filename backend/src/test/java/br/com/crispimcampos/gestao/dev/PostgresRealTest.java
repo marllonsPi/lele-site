@@ -104,7 +104,7 @@ class PostgresRealTest {
 	@Test
 	void migracoesAplicadasEMapeamentoValido() {
 		Integer aplicadas = jdbc.queryForObject("select count(*) from flyway_schema_history where success", Integer.class);
-		assertThat(aplicadas).isEqualTo(29);
+		assertThat(aplicadas).isEqualTo(30);
 	}
 
 	@Test
@@ -136,6 +136,26 @@ class PostgresRealTest {
 		assertThat(prazosSocia).allSatisfy(p -> assertThat(p.prazoInterno()).isBeforeOrEqualTo(p.prazoFatal()));
 		assertThat(prazos.listar(como("Advogado D"))).allSatisfy(p -> assertThat(p.responsavelId()).isEqualTo(como("Advogado D").id()));
 		assertThat(agenda.agenda(como("Advogada C"), null)).isNotEmpty();
+	}
+
+	@Autowired
+	br.com.crispimcampos.gestao.cadastros.EtiquetaService etiquetas;
+	@Autowired
+	br.com.crispimcampos.gestao.agenda.EtiquetaAgendamentoService etiquetasDaTarefa;
+
+	@Test
+	void etiquetasNoProcessoENaTarefaEPeriodoDaAgenda() {
+		var socia = como("Socia A");
+		var catalogo = etiquetas.listar();
+		assertThat(catalogo).extracting("nome").contains("Estratégico", "Sensível", "Cliente-chave", "Prioridade alta");
+		var processo = cadastros.listarProcessos(socia, null).get(0);
+		var ids = catalogo.stream().limit(2).map(e -> e.id()).toList();
+		assertThat(etiquetas.etiquetarProcesso(socia, processo.id(), ids).etiquetaIds()).containsExactlyInAnyOrderElementsOf(ids);
+		assertThat(cadastros.buscarProcesso(socia, processo.id()).etiquetaIds()).containsExactlyInAnyOrderElementsOf(ids);
+		var item = agenda.agenda(socia, null, LocalDate.now().minusDays(60), LocalDate.now().plusDays(40), true).get(0);
+		assertThat(etiquetasDaTarefa.definir(socia, item.id(), List.of(ids.get(0))).etiquetaIds()).containsExactly(ids.get(0));
+		assertThat(agenda.agenda(socia, null, item.data(), item.data(), true)).filteredOn(i -> i.id().equals(item.id()))
+				.singleElement().satisfies(i -> assertThat(i.etiquetaIds()).containsExactly(ids.get(0)));
 	}
 
 	@Autowired

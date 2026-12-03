@@ -73,6 +73,8 @@ export interface ItemAgenda {
   alertaAudiencia: boolean
   aguardandoConferenciaPrazo: boolean
   providencia: string | null
+  /** Etiquetas (marcadores) da tarefa; ids do catalogo de /api/etiquetas. */
+  etiquetaIds?: number[]
 }
 
 export interface Prazo {
@@ -154,6 +156,7 @@ export interface ProcessoResumo {
   situacao?: string | null
   area?: string | null
   partes?: { id: number; nome: string; papel: string }[]
+  etiquetaIds?: number[]
 }
 
 export type TipoEvento = 'LANCADO' | 'PRAZO_CONFERIDO' | 'FINALIZADO' | 'CONFERIDO' | 'DEVOLVIDO' | 'OBSERVACAO' | 'ANEXO' | 'NOTA'
@@ -178,6 +181,40 @@ export const carregarLinhaDoTempo = (id: number) => api<LinhaDoTempoApi>('GET', 
 
 export const carregarAgenda = (usuarioId?: number) =>
   api<ItemAgenda[]>('GET', '/api/agenda' + (usuarioId ? `?usuarioId=${usuarioId}` : ''))
+
+/** Socia: itens em aberto de toda a equipe (titulares visiveis), sem corte de data. */
+export const carregarAgendaEquipe = () => api<ItemAgenda[]>('GET', '/api/agenda?equipe=true')
+
+/** Tela de tarefas e calendario: periodo (de/ate, no maximo 100 dias) e, so para socias, a equipe inteira. */
+export interface FiltroTarefas {
+  de: string
+  ate: string
+  usuarioId?: number | null
+  equipe?: boolean
+}
+
+export function carregarTarefas(f: FiltroTarefas) {
+  const q = new URLSearchParams({ de: f.de, ate: f.ate })
+  if (f.equipe) {
+    q.set('equipe', 'true')
+  } else if (f.usuarioId) {
+    q.set('usuarioId', String(f.usuarioId))
+  }
+  return api<ItemAgenda[]>('GET', `/api/agenda?${q.toString()}`)
+}
+
+export interface AlteracaoEmMassa {
+  ids: number[]
+  responsavelId: number | null
+  data: string | null
+  motivo: string
+}
+
+export const alterarEmMassa = (d: AlteracaoEmMassa) =>
+  api<{ itens: ItemAgenda[]; avisos: AvisoConflito[] }>('POST', '/api/agendamentos/em-massa', { json: d })
+
+export const etiquetarAgendamento = (id: number, etiquetaIds: number[]) =>
+  api<ItemAgenda>('PUT', `/api/agendamentos/${id}/etiquetas`, { json: { etiquetaIds } })
 export const carregarPrazos = () => api<Prazo[]>('GET', '/api/prazos')
 export const lancarPrazo = (d: NovoPrazo) => api<Prazo>('POST', '/api/prazos', { json: d })
 export const conferirPrazo = (id: number) => api<Prazo>('POST', `/api/prazos/${id}/conferir`)

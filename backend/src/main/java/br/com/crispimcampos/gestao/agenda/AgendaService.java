@@ -35,6 +35,42 @@ public class AgendaService {
 
 	@Transactional(readOnly = true)
 	public List<AgendaItemDto> agenda(UsuarioLogado ator, Long usuarioId) {
+		return agenda(ator, usuarioId, null, null, false);
+	}
+
+	/** Periodo maximo da tela de tarefas e do calendario (um pouco mais que tres meses). */
+	static final int DIAS_MAXIMOS_PERIODO = 100;
+
+	/**
+	 * Tela de tarefas e calendario: com {@code de}/{@code ate} mostra so o periodo (sem o corte dos 30 dias, para o
+	 * calendario enxergar o mes inteiro). {@code equipe}: socia ve os itens em aberto de todos os titulares visiveis.
+	 */
+	@Transactional(readOnly = true)
+	public List<AgendaItemDto> agenda(UsuarioLogado ator, Long usuarioId, LocalDate de, LocalDate ate, boolean equipe) {
+		if (de != null && ate != null && (ate.isBefore(de) || ate.isAfter(de.plusDays(DIAS_MAXIMOS_PERIODO)))) {
+			throw RegrasAgendamento.regra("Periodo invalido (ate " + DIAS_MAXIMOS_PERIODO + " dias)");
+		}
+		if (equipe) {
+			if (ator.perfil() != Perfil.SOCIA) {
+				throw RegrasAgendamento.proibido("Somente socias veem a agenda da equipe");
+			}
+			return todosAbertos(ator).stream().filter(i -> noPeriodo(i, de, ate)).toList();
+		}
+		if (de == null && ate == null) {
+			return agendaPadrao(ator, usuarioId);
+		}
+		return agendaPadrao(ator, usuarioId, false).stream().filter(i -> noPeriodo(i, de, ate)).toList();
+	}
+
+	private static boolean noPeriodo(AgendaItemDto i, LocalDate de, LocalDate ate) {
+		return (de == null || !i.data().isBefore(de)) && (ate == null || !i.data().isAfter(ate));
+	}
+
+	private List<AgendaItemDto> agendaPadrao(UsuarioLogado ator, Long usuarioId) {
+		return agendaPadrao(ator, usuarioId, true);
+	}
+
+	private List<AgendaItemDto> agendaPadrao(UsuarioLogado ator, Long usuarioId, boolean cortarVencidosAntigos) {
 		Long alvo = usuarioId == null ? ator.id() : usuarioId;
 		if (!alvo.equals(ator.id()) && ator.perfil() != Perfil.SOCIA) {
 			throw RegrasAgendamento.proibido("Somente socias veem a agenda de outra pessoa");
@@ -51,7 +87,7 @@ public class AgendaService {
 		}
 		LocalDate hoje = LocalDate.now(relogio);
 		return itens.stream().map(a -> AgendaItemDto.de(a, hoje, relogio.getZone()))
-				.filter(i -> !i.data().isBefore(hoje.minusDays(StatusVisual.DIAS_VENCIDO_VISIVEL)))
+				.filter(i -> !cortarVencidosAntigos || !i.data().isBefore(hoje.minusDays(StatusVisual.DIAS_VENCIDO_VISIVEL)))
 				.sorted(ORDEM).toList();
 	}
 
